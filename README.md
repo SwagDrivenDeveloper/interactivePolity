@@ -1,24 +1,29 @@
-# Samvidhan Atlas (`interativePolity`)
+# Samvidhan Atlas (`interactivePolity`)
 
-An interactive, zero-dependency semantic graph and study atlas of the Constitution of India — built for rapid revision of Articles 1–395, Schedules 1–12, Union–State parallels, amendments, and exam traps.
+An interactive, zero-dependency semantic graph and exam-revision atlas of the Constitution of India — built for rapid memorization of Articles 1–395, Schedules 1–12, Union–State parallels, amendments, mnemonics, and exam traps.
 
-**Live Site:** https://swagdrivendeveloper.github.io/interativePolity/
+**Live Site:** https://swagdrivendeveloper.github.io/interactivePolity/
 
 ## Features
 
 - **3 Interactive Views**
-  - **Semantic Graph** (`1`) — Pan/zoom hierarchy tree with cross-article semantic relation arcs.
-  - **Constitutional Atlas** (`2`) — Matrix grid of Parts and Articles with live SVG arcs linking related provisions.
-  - **Union ↔ State Mirror** (`3`) — Side-by-side comparison of Part V (Union) and Part VI (State) counterparts with key differences highlighted.
+  - **Semantic Graph** (`1`) — Color-coded hierarchy tree with hover spotlight, labelled cross-article semantic relation arcs, hidden-link badges, branch mastery bars, and pan/zoom controls.
+  - **Constitutional Atlas** (`2`) — Pillar-colored matrix of Parts and Articles with a live mastery strip, arrowheads and labels on SVG relation arcs, and instant peek-to-reveal recall mode.
+  - **Union ↔ State Mirror** (`3`) — Side-by-side Part V vs Part VI comparison with a top exam cheat-sheet banner, diff highlights, and a dedicated Mirror quiz mode.
+- **Exam Memorization Aids**
+  - **Memory Hooks & Mnemonics** — Concise hooks (`RRCSP`, `H-M-P-C-Q`, `AMTM`, `E-F-W-P-A`, `6 mo + 6 wk`, etc.) inside the Inspector.
+  - **Quick Exam Compare** — One-click comparisons for commonly confused pairs (e.g., Art. 72 ↔ 161, 32 ↔ 226, 123 ↔ 213, 352 ↔ 356 ↔ 360).
+  - **3-Mode Active Recall Quiz** — *Art. → Provision*, *Provision → Art.*, and *Exam Trap Clue* drills with streak tracking and keyboard shortcuts (`1–4`, `Enter`).
+  - **Color-Segmented Art. 1–395 Map** — Proportional bottom ribbon colored by constitutional pillar with landmark ticks and clickable jumping.
+  - **Borrowed Source Badges** — Country flag badges for instant source retention.
 - **9 Dynamic Nesting Dimensions** — Group by Bare Act Parts, Semantic Pillars, Organ of State, Governance Tier, Amendment Majority, Justiciability, Linked Schedule, Borrowed Constitutional Source, or Revision Priority.
-- **Active Recall & Mastery Tracking** — Cycle Study / Hide Provisions / Hide Numbers (`R`), mark articles *Unseen* / *Revise* / *Mastered* (persisted in `localStorage`), and run auto-generated 5-question branch drills (`Quiz Branch`).
-- **Instant Bare Act Search** (`/`) — Search by article number (e.g., `21`, `123`, `243D`), keyword, Schedule, or Amendment.
-- **Dark & Light Themes** — Archival legal atlas palette with zero external dependencies.
+- **Instant Bare Act Search** (`/`) — Hot exam article quick-jumps, substring highlighting, arrow-key navigation, and matching by article number, keyword, Schedule, or Amendment.
+- **Dark & Light Themes** — High-contrast Archival Legal Atlas design with zero external dependencies.
 
 ## Repository Structure
 
 ```text
-interativePolity/
+interactivePolity/
 ├── .gitignore
 ├── .nojekyll                 # Bypass Jekyll processing on GitHub Pages
 ├── README.md
@@ -27,13 +32,13 @@ interativePolity/
 ├── css/
 │   └── styles.css            # Archival Legal Atlas design system & layout styles
 └── js/
-    ├── data.js               # Constitutional knowledge base (Parts, Schedules, Articles, Mirror pairs)
+    ├── data.js               # Constitutional dataset, pillar colors, mnemonics & compare pairs
     └── app.js                # Interactive graph, matrix, mirror, inspector, quiz & guide logic
 ```
 
 ## Local Preview
 
-Since this project uses plain HTML, CSS, and classic JS with zero build steps, you can open `index.html` directly in a browser or serve it locally:
+This project uses plain HTML, CSS, and classic JS with zero build steps. Open `index.html` directly or serve it locally:
 
 ```bash
 python3 -m http.server 8000

@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="description" content="Interactive semantic graph, constitutional atlas matrix, and Union-State mirror for the Constitution of India (Articles 1–395 and Schedules 1–12)." />
-<title>Samvidhan Atlas — Interactive Semantic Graph of the Constitution of India</title>
+<meta name="description" content="Interactive semantic graph, constitutional atlas matrix, Union-State mirror, mnemonics, and active-recall quiz for the Constitution of India (Articles 1–395 and Schedules 1–12)." />
+<title>Samvidhan Atlas — Interactive Constitution of India</title>
 <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 <link rel="stylesheet" href="./css/styles.css" />
 </head>
@@ -13,30 +13,30 @@
   <!-- TOP HEADER -->
   <header class="top-header">
     <div class="brand">
-      <button class="ctrl-btn" id="toggle-left-btn" title="Toggle Navigation Panel">☰</button>
-      <div class="brand-emblem">स</div>
-      <div>
+      <button class="ctrl-btn icon-btn" id="toggle-left-btn" title="Toggle Navigation Panel" aria-label="Toggle Navigation Panel">☰</button>
+      <div class="brand-emblem" aria-hidden="true">स</div>
+      <div class="brand-text">
         <div class="brand-title">Samvidhan Atlas</div>
-        <div class="brand-sub">Interactive Semantic Graph of the Constitution of India</div>
+        <div class="brand-sub">Constitution of India · Art. 1–395</div>
       </div>
     </div>
 
-    <div class="view-switcher" role="tablist">
-      <button class="view-btn active" data-view="graph">Semantic Graph</button>
-      <button class="view-btn" data-view="matrix">Constitutional Atlas</button>
-      <button class="view-btn" data-view="mirror">Union ↔ State Mirror</button>
+    <div class="view-switcher" role="tablist" aria-label="Workspace views">
+      <button class="view-btn active" role="tab" aria-selected="true" data-view="graph">Semantic Graph <kbd class="tab-kbd">1</kbd></button>
+      <button class="view-btn" role="tab" aria-selected="false" data-view="matrix">Atlas Matrix <kbd class="tab-kbd">2</kbd></button>
+      <button class="view-btn" role="tab" aria-selected="false" data-view="mirror">Union ↔ State <kbd class="tab-kbd">3</kbd></button>
     </div>
 
     <div class="header-controls">
-      <select id="recall-mode-select" class="ctrl-select" title="Active Recall Mode (Shortcut: R)">
-        <option value="study">Mode: Study (Full)</option>
-        <option value="hide-title">Recall: Hide Provisions</option>
-        <option value="hide-num">Recall: Hide Numbers</option>
+      <select id="recall-mode-select" class="ctrl-select" title="Active Recall Mode (Shortcut: R)" aria-label="Active Recall Mode">
+        <option value="study">Study: Full</option>
+        <option value="hide-title">Recall: Hide Titles</option>
+        <option value="hide-num">Recall: Hide Nos.</option>
       </select>
 
-      <button class="ctrl-btn primary" id="quiz-branch-btn" title="Launch 5-Question Branch Drill">⚡ Quiz Branch</button>
+      <button class="ctrl-btn primary" id="quiz-branch-btn" title="Launch 5-Question Exam Drill">⚡ Quiz</button>
 
-      <div class="mastery-pill" title="Constitutional Mastery Progress">
+      <div class="mastery-pill" title="Constitutional Mastery Progress (Shortcut: M to cycle selected article)">
         <span id="mastery-pct">0%</span>
         <div class="mastery-bar-mini"><div class="mastery-bar-fill" id="mastery-fill"></div></div>
       </div>
@@ -45,8 +45,8 @@
         <button class="ctrl-btn" id="open-guide-btn" title="Open Interactive User Guide (Shortcut: ?)">? Guide</button>
         <span class="guide-pulse-dot" id="guide-pulse-dot"></span>
       </span>
-      <button class="ctrl-btn" id="theme-toggle-btn" title="Toggle Dark / Light Theme">☀</button>
-      <button class="ctrl-btn" id="toggle-right-btn" title="Toggle Inspector Drawer">ⓘ</button>
+      <button class="ctrl-btn icon-btn" id="theme-toggle-btn" title="Toggle Dark / Light Theme" aria-label="Toggle theme">☀</button>
+      <button class="ctrl-btn icon-btn" id="toggle-right-btn" title="Toggle Inspector Drawer" aria-label="Toggle Inspector Drawer">ⓘ</button>
     </div>
   </header>
 
@@ -60,20 +60,21 @@
           <span style="font-family:var(--font-mono);font-size:10px;">/</span>
         </div>
         <div class="search-wrap">
-          <input type="text" id="search-input" class="search-input" placeholder="e.g. 21, 123, 243D, Money Bill, 10th..." autocomplete="off" />
-          <span class="search-kbd">/</span>
-          <div class="search-results" id="search-results"></div>
+          <input type="text" id="search-input" class="search-input" placeholder="21, 123, Money Bill, 10th Sch..." autocomplete="off" aria-label="Search Articles, Schedules, Amendments" />
+          <button type="button" class="search-clear" id="search-clear-btn" title="Clear search" aria-label="Clear search">×</button>
+          <span class="search-kbd" id="search-kbd">/</span>
+          <div class="search-results" id="search-results" role="listbox"></div>
         </div>
       </div>
 
       <div class="panel-section">
-        <div class="panel-label"><span>Nest / Group Graph By</span></div>
-        <select id="group-by-select" class="full-select">
-          <option value="part">1. Bare Act Structure (Parts I–XXII)</option>
-          <option value="pillar">2. Semantic Pillars (System Architecture)</option>
-          <option value="organ">3. Organ of State (Exec / Leg / Jud / Fed)</option>
+        <div class="panel-label"><span>Nest / Group By</span></div>
+        <select id="group-by-select" class="full-select" aria-label="Nest or Group Graph By">
+          <option value="part">1. Bare Act Parts (I–XXII)</option>
+          <option value="pillar">2. Semantic Pillars (Color-Coded)</option>
+          <option value="organ">3. Organ of State (Exec / Leg / Jud)</option>
           <option value="tier">4. Governance Tier (Union / State / Local)</option>
-          <option value="majority">5. Amendment Majority (Art. 368 / Simple)</option>
+          <option value="majority">5. Amendment Majority (368 / Simple)</option>
           <option value="justiciability">6. Justiciability (Writs / Non-Justiciable)</option>
           <option value="schedule">7. Linked Schedule (Schedules 1–12)</option>
           <option value="borrowedFrom">8. Borrowed Constitutional Source</option>
@@ -81,19 +82,23 @@
         </select>
 
         <div class="filter-row">
-          <span class="chip" id="filter-high-yield">★ High-Yield Only</span>
-          <span class="chip" id="filter-revise">↻ Needs Revision</span>
+          <span class="chip" id="filter-high-yield" role="button" tabindex="0">★ High-Yield</span>
+          <span class="chip" id="filter-revise" role="button" tabindex="0">↻ Revise</span>
+          <span class="chip" id="filter-unseen" role="button" tabindex="0">○ Unseen</span>
         </div>
       </div>
 
       <div class="panel-section">
-        <div class="panel-label"><span>Semantic Relation Overlays</span></div>
+        <div class="panel-label">
+          <span>Relation Overlays</span>
+          <span id="rel-active-count" style="font-family:var(--font-mono);font-size:9.5px;color:var(--accent-gold);">5/5</span>
+        </div>
         <div class="rel-toggles" id="rel-toggles">
-          <div class="rel-toggle active" data-rel="parallel"><span class="rel-dot" style="background:var(--accent-cyan)"></span>Union↔State</div>
-          <div class="rel-toggle active" data-rel="checks"><span class="rel-dot" style="background:var(--accent-amber)"></span>Checks & Review</div>
-          <div class="rel-toggle active" data-rel="conflict"><span class="rel-dot" style="background:var(--accent-rose)"></span>FR↔DPSP / Emg</div>
-          <div class="rel-toggle active" data-rel="schedule"><span class="rel-dot" style="background:var(--accent-violet)"></span>Schedules</div>
-          <div class="rel-toggle active" data-rel="amendment"><span class="rel-dot" style="background:var(--accent-emerald)"></span>Amendments</div>
+          <div class="rel-toggle active" data-rel="parallel" title="Union ↔ State counterparts"><span class="rel-dot" style="background:var(--accent-cyan)"></span><span class="rel-name">Union↔State</span><span class="rel-cnt" data-cnt="parallel"></span></div>
+          <div class="rel-toggle active" data-rel="checks" title="Judicial review, oversight & limits"><span class="rel-dot" style="background:var(--accent-amber)"></span><span class="rel-name">Checks</span><span class="rel-cnt" data-cnt="checks"></span></div>
+          <div class="rel-toggle active" data-rel="conflict" title="FR↔DPSP tension & Emergency"><span class="rel-dot" style="background:var(--accent-rose)"></span><span class="rel-name">FR/Emg</span><span class="rel-cnt" data-cnt="conflict"></span></div>
+          <div class="rel-toggle active" data-rel="schedule" title="Shared Constitutional Schedules"><span class="rel-dot" style="background:var(--accent-violet)"></span><span class="rel-name">Schedules</span><span class="rel-cnt" data-cnt="schedule"></span></div>
+          <div class="rel-toggle active" data-rel="amendment" title="Amendment chains & moves"><span class="rel-dot" style="background:var(--accent-emerald)"></span><span class="rel-name">Amendments</span><span class="rel-cnt" data-cnt="amendment"></span></div>
         </div>
       </div>
 
@@ -104,42 +109,73 @@
     <main class="center-stage">
       <!-- VIEW 1: SEMANTIC GRAPH -->
       <div class="stage-view active" id="graph-view">
-        <svg id="graph-svg">
+        <div class="graph-legend" id="graph-legend">
+          <span class="legend-title">Canvas Guide</span>
+          <span class="legend-pill"><span class="stripe-demo" style="background:var(--accent-emerald)"></span>Mastered</span>
+          <span class="legend-pill"><span class="stripe-demo" style="background:var(--accent-rose)"></span>Revise</span>
+          <span class="legend-pill"><span class="stripe-demo" style="background:var(--text-muted)"></span>Unseen</span>
+          <span class="legend-pill legend-hint">Hover node to spotlight · Click <strong>↗</strong> links to expand</span>
+        </div>
+
+        <svg id="graph-svg" aria-label="Interactive Semantic Graph">
           <defs>
-            <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
             </marker>
-            <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
             </marker>
-            <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
             </marker>
-            <marker id="arrow-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <marker id="arrow-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
             </marker>
-            <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
               <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
             </marker>
+            <filter id="glow-gold" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#f59e0b" flood-opacity="0.45" />
+            </filter>
           </defs>
           <g id="graph-viewport"></g>
         </svg>
 
         <div class="graph-toolbar">
-          <button class="tool-btn" id="zoom-in-btn" title="Zoom In">+</button>
-          <button class="tool-btn" id="zoom-out-btn" title="Zoom Out">−</button>
+          <button class="tool-btn" id="zoom-out-btn" title="Zoom Out (−)">−</button>
+          <span class="zoom-readout" id="zoom-pct">92%</span>
+          <button class="tool-btn" id="zoom-in-btn" title="Zoom In (+)">+</button>
           <button class="tool-btn" id="fit-view-btn" title="Fit Graph (Shortcut: F)">Fit View</button>
           <div class="tool-sep"></div>
           <button class="tool-btn" id="expand-all-btn">Expand All</button>
           <button class="tool-btn" id="collapse-all-btn">Collapse</button>
-          <button class="tool-btn" id="reset-view-btn" title="Reset Selection (Esc)">Reset</button>
+          <button class="tool-btn" id="reset-view-btn" title="Reset Expanded Branches">Reset</button>
         </div>
       </div>
 
       <!-- VIEW 2: CONSTITUTIONAL ARCHITECTURE MATRIX -->
       <div class="stage-view" id="matrix-view">
+        <div class="matrix-stats" id="matrix-stats"></div>
         <div class="matrix-wrap" id="matrix-wrap">
-          <svg id="matrix-arc-svg"></svg>
+          <svg id="matrix-arc-svg">
+            <defs>
+              <marker id="m-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+              </marker>
+              <marker id="m-arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fbbf24" />
+              </marker>
+              <marker id="m-arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#fb7185" />
+              </marker>
+              <marker id="m-arrow-violet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
+              </marker>
+              <marker id="m-arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+              </marker>
+            </defs>
+          </svg>
           <div class="matrix-grid" id="matrix-grid"></div>
         </div>
       </div>
@@ -161,9 +197,11 @@
     <div class="breadcrumb" id="breadcrumb">
       <span>Constitution of India</span> › <strong>Preamble</strong>
     </div>
-    <div class="linear-map" title="Position of selected Article across Articles 1–395">
+    <div class="linear-map" title="Proportional color-coded map of Articles 1–395. Hover for Part details; click to jump.">
       <span class="linear-lbl">Art. 1</span>
       <div class="linear-track" id="linear-track">
+        <div class="linear-segments" id="linear-segments"></div>
+        <div class="linear-ticks" id="linear-ticks"></div>
         <div class="linear-marker" id="linear-marker" style="left: 1%;"></div>
       </div>
       <span class="linear-lbl">Art. 395</span>
@@ -172,15 +210,27 @@
 </div>
 
 <!-- FLASH QUIZ MODAL -->
-<div class="modal-backdrop" id="quiz-modal">
+<div class="modal-backdrop" id="quiz-modal" role="dialog" aria-modal="true" aria-labelledby="quiz-branch-title">
   <div class="modal-card">
-    <div style="display:flex;justify-content:space-between;align-items:center;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
       <div>
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--accent-gold);font-weight:700;">Active Recall Drill</div>
-        <div id="quiz-branch-title" style="font-family:var(--font-serif);font-size:16px;font-weight:700;">Branch Quiz</div>
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--accent-gold);font-weight:700;">Active Recall Exam Drill</div>
+        <div id="quiz-branch-title" style="font-family:var(--font-serif);font-size:17px;font-weight:700;">Branch Quiz</div>
       </div>
-      <button class="ctrl-btn" id="close-quiz-btn">✕</button>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="streak-pill" id="quiz-streak-pill" title="Current correct streak">🔥 0</span>
+        <button class="ctrl-btn icon-btn" id="close-quiz-btn" aria-label="Close quiz">✕</button>
+      </div>
     </div>
+
+    <div class="quiz-mode-bar" id="quiz-mode-bar">
+      <button class="qmode-btn active" data-qmode="art-to-prov">Art. → Provision</button>
+      <button class="qmode-btn" data-qmode="prov-to-art">Provision → Art.</button>
+      <button class="qmode-btn" data-qmode="trap">Exam Trap Clue</button>
+    </div>
+
+    <div class="quiz-progress-track"><div class="quiz-progress-fill" id="quiz-progress-fill"></div></div>
+
     <div id="quiz-content"></div>
   </div>
 </div>
@@ -194,17 +244,18 @@
         <div id="guide-modal-title" style="font-family:var(--font-serif);font-size:17px;font-weight:700;">Samvidhan Atlas — User Guide</div>
       </div>
       <div style="display:flex;align-items:center;gap:6px;">
-        <button class="ctrl-btn" id="guide-expand-btn" title="Expand to Fullscreen / Compact View">⤢ Expand Fullscreen</button>
-        <button class="ctrl-btn" id="close-guide-btn" title="Close Guide (Esc)">✕</button>
+        <button class="ctrl-btn" id="guide-expand-btn" title="Expand to Fullscreen / Compact View">⤢ Expand</button>
+        <button class="ctrl-btn icon-btn" id="close-guide-btn" title="Close Guide (Esc)" aria-label="Close guide">✕</button>
       </div>
     </div>
 
     <div class="guide-toolbar">
-      <div style="display:flex;gap:6px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button class="ctrl-btn" id="guide-expand-all">Expand All</button>
         <button class="ctrl-btn" id="guide-collapse-all">Collapse All</button>
+        <button class="ctrl-btn danger-btn" id="reset-mastery-btn" title="Clear all saved mastery progress">↺ Reset Progress</button>
       </div>
-      <input type="text" id="guide-filter-input" class="search-input" style="max-width:260px;padding:5px 10px;" placeholder="Filter guide topics (e.g. shortcut, mirror)..." />
+      <input type="text" id="guide-filter-input" class="search-input" style="max-width:250px;padding:5px 10px;" placeholder="Filter topics (shortcut, trap)..." />
     </div>
 
     <div class="guide-body">
@@ -216,11 +267,11 @@
             <span class="guide-acc-chevron">▸</span>
           </button>
           <div class="guide-acc-body">
-            Map any Article's exact constitutional position in seconds:
+            Map and memorize any Article in seconds:
             <ul>
-              <li>Press <span class="kbd-chip">/</span> and type an Article number (e.g. <strong>21</strong>, <strong>123</strong>, <strong>334A</strong>) or keyword (<strong>Money Bill</strong>, <strong>10th Schedule</strong>).</li>
-              <li>Click any node to open the <strong>Right Inspector Drawer</strong> showing Bare Act essence, key clauses, <strong>UPSC Prelims Traps</strong>, and clickable cross-relations.</li>
-              <li>Check the <strong>Bottom Position Ribbon</strong> to see your exact breadcrumb path and linear location across Articles 1–395.</li>
+              <li>Press <span class="kbd-chip">/</span> to search by number (<strong>21</strong>, <strong>123</strong>, <strong>334A</strong>), keyword (<strong>Money Bill</strong>), or pick a <strong>Hot Exam Article</strong> quick jump.</li>
+              <li>Read the <strong>🧠 Memory Hook</strong>, <strong>Critical Exam Trap</strong>, and <strong>⚖ Quick Compare</strong> cards inside the Inspector Drawer.</li>
+              <li>Click any colored segment on the <strong>Bottom Art. 1–395 Map</strong> to leap across the Constitution by visual color zone.</li>
             </ul>
             <div class="try-row">
               <button class="try-btn" data-try="focus-32">Try It: Inspect Art. 32 (Writs)</button>
@@ -231,20 +282,14 @@
         <!-- Section 2 -->
         <div class="guide-acc" data-guide-sec>
           <button class="guide-acc-head">
-            <span>2. Navigating the 9 Nesting Dimensions</span>
+            <span>2. Color-Coded Pillars &amp; 9 Nesting Modes</span>
             <span class="guide-acc-chevron">▸</span>
           </button>
           <div class="guide-acc-body">
-            Use the <strong>Nest / Group Graph By</strong> dropdown in the left panel to dynamically reorganize BOTH the collapsible tree and the Semantic Graph:
-            <ul>
-              <li><strong>Bare Act Parts</strong> &amp; <strong>Semantic Pillars</strong>: Structural vs. conceptual overview.</li>
-              <li><strong>Organ of State</strong> &amp; <strong>Governance Tier</strong>: Compare Executive, Legislature, Judiciary, or Union vs. State vs. Local.</li>
-              <li><strong>Amendment Majority</strong>: Instantly isolate Simple Majority vs. Art. 368 Special Majority vs. 50% State Ratification provisions.</li>
-              <li><strong>Justiciability</strong>, <strong>Linked Schedule</strong>, <strong>Borrowed Source</strong> &amp; <strong>Revision Priority</strong>: Targeted high-yield filtering.</li>
-            </ul>
+            Every Constitutional Pillar carries a consistent color across the Tree, Graph, Atlas Matrix, Inspector, and bottom Art. 1–395 Map so you build a spatial memory palace. Re-group by <strong>Parts</strong>, <strong>Pillars</strong>, <strong>Organs</strong>, <strong>Tiers</strong>, <strong>Amendment Majority</strong>, <strong>Justiciability</strong>, <strong>Schedules</strong>, <strong>Borrowed Source</strong>, or <strong>Revision Priority</strong>.
             <div class="try-row">
-              <button class="try-btn" data-try="group-majority">Try It: Nest by Amendment Majority</button>
-              <button class="try-btn" data-try="group-borrowed">Try It: Nest by Borrowed Source</button>
+              <button class="try-btn" data-try="group-pillar">Try It: Group by Pillars</button>
+              <button class="try-btn" data-try="group-borrowed">Try It: Borrowed Sources</button>
             </div>
           </div>
         </div>
@@ -256,15 +301,15 @@
             <span class="guide-acc-chevron">▸</span>
           </button>
           <div class="guide-acc-body">
-            Switch views anytime from the top segmented bar (or press <span class="kbd-chip">1</span>, <span class="kbd-chip">2</span>, <span class="kbd-chip">3</span>):
+            Switch views anytime (<span class="kbd-chip">1</span>, <span class="kbd-chip">2</span>, <span class="kbd-chip">3</span>):
             <ul>
-              <li><strong>1. Semantic Graph</strong>: Drag canvas to pan, scroll wheel or <span class="kbd-chip">+</span>/<span class="kbd-chip">-</span> to zoom, and click parent groups to expand/collapse branches.</li>
-              <li><strong>2. Constitutional Atlas</strong>: Birds-eye matrix of all Parts &amp; Articles with <strong>live SVG relation arcs</strong> connecting linked provisions.</li>
-              <li><strong>3. Union ↔ State Mirror</strong>: Side-by-side comparison of Part V (Union) and Part VI (State) counterparts with Prelims diffs highlighted.</li>
+              <li><strong>Semantic Graph</strong>: Hover any node to spotlight all its connected arcs with live labels. Nodes with hidden links in collapsed branches show a <strong>↗</strong> count badge.</li>
+              <li><strong>Atlas Matrix</strong>: Birds-eye pillar-colored heatmap with mastery progress bars and labelled SVG arrows linking related provisions.</li>
+              <li><strong>Union ↔ State Mirror</strong>: Part V vs Part VI side-by-side diffs with a top cheat-sheet and dedicated Mirror Quiz.</li>
             </ul>
             <div class="try-row">
-              <button class="try-btn" data-try="view-matrix">Try It: Open Constitutional Atlas</button>
-              <button class="try-btn" data-try="view-mirror">Try It: Open Union ↔ State Mirror</button>
+              <button class="try-btn" data-try="view-matrix">Try It: Open Atlas Matrix</button>
+              <button class="try-btn" data-try="view-mirror">Try It: Open Union ↔ State</button>
             </div>
           </div>
         </div>
@@ -276,13 +321,13 @@
             <span class="guide-acc-chevron">▸</span>
           </button>
           <div class="guide-acc-body">
-            Toggle any of the 5 semantic edge layers in the left panel to highlight specific constitutional relationships:
+            Toggle any of the 5 live semantic edge layers in the left panel:
             <div class="legend-grid">
-              <div class="legend-item"><span class="legend-swatch" style="background:var(--accent-cyan)"></span><strong>Union ↔ State Parallel</strong> — e.g. Art. 72 ↔ 161, Art. 123 ↔ 213</div>
-              <div class="legend-item"><span class="legend-swatch" style="background:var(--accent-amber)"></span><strong>Checks &amp; Review</strong> — Judicial review, oversight, constitutional limits</div>
-              <div class="legend-item"><span class="legend-swatch" style="background:var(--accent-rose)"></span><strong>FR ↔ DPSP / Emergency</strong> — Suspension, primacy, constitutional tension</div>
-              <div class="legend-item"><span class="legend-swatch" style="background:var(--accent-violet)"></span><strong>Schedule Links</strong> — Direct hooks to Schedules 1–12</div>
-              <div class="legend-item"><span class="legend-swatch" style="background:var(--accent-emerald)"></span><strong>Amendment Chains</strong> — Provisions moved or created by major Amendments</div>
+              <div class="legend-item"><span class="legend-swatch" style="background:var(--accent-cyan)"></span><strong>Union ↔ State Parallel</strong> — e.g. Art. 72 ↔ 161 (+89 rule), 123 ↔ 213</div>
+              <div class="legend-item"><span class="legend-swatch" style="background:var(--accent-amber)"></span><strong>Checks &amp; Review</strong> — Judicial review, oversight &amp; limits</div>
+              <div class="legend-item"><span class="legend-swatch" style="background:var(--accent-rose)"></span><strong>FR ↔ DPSP / Emergency</strong> — Primacy, suspension &amp; triggers</div>
+              <div class="legend-item"><span class="legend-swatch" style="background:var(--accent-violet)"></span><strong>Schedule Links</strong> — Shared hooks across Schedules 1–12</div>
+              <div class="legend-item"><span class="legend-swatch" style="background:var(--accent-emerald)"></span><strong>Amendment Chains</strong> — Provisions moved or created by Amendments</div>
             </div>
           </div>
         </div>
@@ -290,19 +335,18 @@
         <!-- Section 5 -->
         <div class="guide-acc" data-guide-sec>
           <button class="guide-acc-head">
-            <span>5. Active Recall, Mastery Tracking &amp; Quiz Branch</span>
+            <span>5. Active Recall, Memory Hooks &amp; 3-Mode Quiz</span>
             <span class="guide-acc-chevron">▸</span>
           </button>
           <div class="guide-acc-body">
-            Turn passive reading into active recall:
             <ul>
-              <li><strong>Recall Modes (<span class="kbd-chip">R</span>)</strong>: Cycle between <em>Study</em>, <em>Hide Provisions</em> (recall content from Article number), and <em>Hide Numbers</em> (recall number from provision). Hover or click to reveal.</li>
-              <li><strong>Mastery Tracker</strong>: Mark any Article <em>Unseen</em>, <em>Revise</em>, or <em>Mastered</em> in the Inspector — saved automatically in your browser.</li>
-              <li><strong>⚡ Quiz Branch</strong>: Auto-generates a 5-question MCQ drill from your currently expanded branches with instant exam-trap feedback.</li>
+              <li><strong>Recall Modes (<span class="kbd-chip">R</span>)</strong>: Hide Titles or Hide Numbers — hover or click to peek.</li>
+              <li><strong>3 Exam Drill Modes</strong>: Practice <em>Art. → Provision</em>, <em>Provision → Art.</em>, and <em>Exam Trap Clue</em> inside <strong>⚡ Quiz</strong>.</li>
+              <li><strong>Instant Mastery (<span class="kbd-chip">M</span>)</strong>: Cycle Unseen → Revise → Mastered right from the keyboard (auto-saved in your browser).</li>
             </ul>
             <div class="try-row">
-              <button class="try-btn" data-try="recall-num">Try It: Enable Hide Numbers</button>
-              <button class="try-btn" data-try="launch-quiz">Try It: Launch 5-Q Quiz</button>
+              <button class="try-btn" data-try="recall-num">Try It: Hide Numbers</button>
+              <button class="try-btn" data-try="launch-quiz">Try It: Start Exam Drill</button>
             </div>
           </div>
         </div>
@@ -310,17 +354,19 @@
         <!-- Section 6 -->
         <div class="guide-acc" data-guide-sec>
           <button class="guide-acc-head">
-            <span>6. Keyboard Shortcuts &amp; Pro Revision Tips</span>
+            <span>6. Keyboard Shortcuts</span>
             <span class="guide-acc-chevron">▸</span>
           </button>
           <div class="guide-acc-body">
             <table class="kbd-table">
-              <tr><td><span class="kbd-chip">/</span></td><td>Focus instant Bare Act search bar</td></tr>
-              <tr><td><span class="kbd-chip">1</span> <span class="kbd-chip">2</span> <span class="kbd-chip">3</span></td><td>Switch between Graph, Atlas Matrix, and Union↔State Mirror</td></tr>
-              <tr><td><span class="kbd-chip">R</span></td><td>Cycle Active Recall Mode (Study → Hide Provisions → Hide Numbers)</td></tr>
-              <tr><td><span class="kbd-chip">+</span> <span class="kbd-chip">-</span> <span class="kbd-chip">0</span></td><td>Zoom In, Zoom Out, or Fit/Reset Graph View (<span class="kbd-chip">F</span> also fits)</td></tr>
-              <tr><td><span class="kbd-chip">?</span></td><td>Open / Close this User Guide Modal</td></tr>
-              <tr><td><span class="kbd-chip">Esc</span></td><td>Close active Modal or Search dropdown</td></tr>
+              <tr><td><span class="kbd-chip">/</span></td><td>Focus Bare Act search (with Hot Exam quick jumps)</td></tr>
+              <tr><td><span class="kbd-chip">1</span> <span class="kbd-chip">2</span> <span class="kbd-chip">3</span></td><td>Switch views (Graph / Atlas Matrix / Union↔State)</td></tr>
+              <tr><td><span class="kbd-chip">J</span> / <span class="kbd-chip">K</span> or <span class="kbd-chip">↓</span> / <span class="kbd-chip">↑</span></td><td>Step to Next / Previous Article</td></tr>
+              <tr><td><span class="kbd-chip">M</span></td><td>Cycle mastery status of selected Article</td></tr>
+              <tr><td><span class="kbd-chip">R</span></td><td>Cycle Active Recall Mode</td></tr>
+              <tr><td><span class="kbd-chip">+</span> <span class="kbd-chip">−</span> <span class="kbd-chip">F</span></td><td>Zoom In, Zoom Out, Fit Graph View</td></tr>
+              <tr><td><span class="kbd-chip">1</span>–<span class="kbd-chip">4</span> / <span class="kbd-chip">Enter</span></td><td>Answer Quiz option / Next question (when Quiz is open)</td></tr>
+              <tr><td><span class="kbd-chip">?</span> / <span class="kbd-chip">Esc</span></td><td>Toggle Guide / Close active modal or search</td></tr>
             </table>
           </div>
         </div>

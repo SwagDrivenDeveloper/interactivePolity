@@ -135,7 +135,7 @@ const ARTICLES = [
     'State shall not deny to any person equality before the law (UK) or equal protection of the laws (USA).',
     ['Available to ALL persons (citizens + foreigners + legal persons).', 'Permits reasonable classification; forbids class legislation.', 'Rule of Law (Dicey) is a Basic Structure feature.'],
     'Equality before law = negative concept (UK); Equal protection of laws = positive concept (USA).',
-    [], [], [{ to: 'a31c', type: 'conflict', label: 'Art. 31C Exception' }, { to: 'a361', type: 'checks', label: 'Presidential Immunity Exception' }]),
+    [], [], [{ to: 'a31c', type: 'conflict', label: 'Art. 31C Exception' }, { to: 'a361-364', type: 'checks', label: 'Presidential Immunity Exception' }]),
   A('a15', 'Art. 15', 15, 15, 'Prohibition of Discrimination on 5 Grounds', 'Part III', 'Right to Equality', 'Rights, Duties & Directives', 'Rights & Philosophy', 'Citizen & Universal', 'Special Majority', 'Justiciable', 'Indigenous', 'High',
     'Prohibits discrimination against CITIZENS ONLY on grounds only of Religion, Race, Caste, Sex, or Place of Birth.',
     ['15(2) applies against both State and private individuals (shops, wells, hotels).', '15(4): SEBCs (1st Amend); 15(5): Private unaided educational institutions (93rd Amend); 15(6): 10% EWS (103rd Amend).'],
@@ -145,12 +145,12 @@ const ARTICLES = [
     'Guarantees equal opportunity for all CITIZENS in matters of public employment; forbids discrimination on 7 grounds.',
     ['7 grounds: 5 from Art. 15 + Descent & Residence.', '16(3): Parliament (NOT State Leg) can prescribe residence requirement.', '16(4): OBC reservation; 16(4A): SC/ST promotions (77th/85th); 16(6): 10% EWS (103rd).'],
     'Only Parliament—never a State Legislature—can make a law requiring residence for state government jobs.',
-    ['77th Amend (1995)', '85th Amend (2001)', '103rd Amend (2019)'], [], [{ to: 'a335', type: 'checks', label: 'Efficiency of Administration' }]),
+    ['77th Amend (1995)', '85th Amend (2001)', '103rd Amend (2019)'], [], [{ to: 'a335-337', type: 'checks', label: 'Efficiency of Administration' }]),
   A('a17', 'Art. 17', 17, 17, 'Abolition of Untouchability', 'Part III', 'Right to Equality', 'Rights, Duties & Directives', 'Rights & Philosophy', 'Citizen & Universal', 'Special Majority', 'Justiciable', 'Indigenous', 'High',
     'Abolishes "untouchability" and forbids its practice in any form; makes it a punishable offence.',
     ['Absolute right with NO exceptions.', 'Enforceable against both State and private individuals.', 'Enforced via Protection of Civil Rights Act, 1955.'],
     'The term "Untouchability" is NOT defined in the Constitution or in the 1955 Act.',
-    [], [], [{ to: 'a35', type: 'checks', label: 'Parliamentary Penalty Power' }]),
+    [], [], [{ to: 'a33-35', type: 'checks', label: 'Parliamentary Penalty Power' }]),
   A('a18', 'Art. 18', 18, 18, 'Abolition of Titles', 'Part III', 'Right to Equality', 'Rights, Duties & Directives', 'Rights & Philosophy', 'Citizen & Universal', 'Special Majority', 'Justiciable', 'Indigenous', 'Medium',
     'Prohibits the State from conferring any title except military or academic distinctions.',
     ['Citizens cannot accept titles from foreign states.', 'National Awards (Bharat Ratna, Padma) are NOT titles (Balaji Raghavan, 1996) — cannot be used as prefix/suffix.'],
@@ -346,7 +346,7 @@ const ARTICLES = [
     'Art. 79: Parliament = President + LS + RS; Art. 80: RS (max 250); Art. 81: LS ceilings; Art. 82: Delimitation after census.',
     ['107th Amend (2026): Raised LS ceiling to 850 (815 States + 35 UTs), froze state proportional shares till 2051, decoupled delimitation from 2027 census.', 'Routine delimitation Act = Simple Majority; changing ceilings/freeze = Art. 368 + 50% States.'],
     'President is an integral part of Parliament even though not a member of either House.',
-    ['84th Amend (2001)', '107th Amend (2026)'], ['S4'], [{ to: 'a168-171', type: 'parallel', label: 'State Legislature' }, { to: 'a334a', type: 'amendment', label: 'Women’s Reservation Trigger' }]),
+    ['84th Amend (2001)', '107th Amend (2026)'], ['S4'], [{ to: 'a168-171', type: 'parallel', label: 'State Legislature' }, { to: 'a330-334a', type: 'amendment', label: 'Women’s Reservation Trigger' }]),
   A('a83-85', 'Art. 83–85', 83, 85, 'Duration, Qualification, Sessions, Prorogation & Dissolution', 'Part V', 'Parliament', 'Union Government', 'Legislature', 'Union', 'Special Majority', 'Structural & Procedural', 'UK', 'High',
     'Art. 83: RS permanent (1/3rd retire every 2 yrs), LS 5 yrs; Art. 84: Age (LS 25, RS 30); Art. 85: Max 6-month gap between sessions.',
     ['Summoning, Prorogation, Dissolution = President.', 'Adjournment & Adjournment Sine Die = Presiding Officer (Speaker/Chairman).'],
@@ -396,7 +396,7 @@ const ARTICLES = [
     'Establishes Supreme Court of India; appointment of judges by President (Collegium system); removal by Parliament for proved misbehaviour or incapacity.',
     ['NJAC (99th Amend) struck down in Fourth Judges Case (2015) as violating Basic Structure.', 'Removal requires Special Majority (2/3rd P&V + >50% total) in BOTH Houses in the SAME session.', 'Retirement age: 65 years.'],
     'The word "Collegium" is NOT mentioned in the Constitution; evolved via Three Judges Cases.',
-    ['99th Amend (2014 — Struck Down)'], ['S2', 'S3'], [{ to: 'a214-225', type: 'parallel', label: 'High Courts' }, { to: 'a50', type: 'checks', label: 'Judicial Independence' }]),
+    ['99th Amend (2014 — Struck Down)'], ['S2', 'S3'], [{ to: 'a214-225', type: 'parallel', label: 'High Courts' }, { to: 'a49-50', type: 'checks', label: 'Judicial Independence' }]),
   A('a125-130', 'Art. 125–130', 125, 130, 'SC Salaries, Acting CJI, Ad-hoc Judges, Court of Record (Art. 129)', 'Part V', 'Union Judiciary', 'Union Government', 'Judiciary', 'Union', 'Special + 50% States', 'Structural & Procedural', 'GoI Act 1935', 'Medium',
     'Art. 127: Ad-hoc judges; Art. 128: Retired judges; Art. 129: SC as Court of Record (power to punish for contempt); Art. 130: Seat of SC (Delhi).',
     ['CJI can appoint ad-hoc HC judges to SC with President’s previous consent (Art. 127).'],
@@ -867,3 +867,239 @@ const MIRROR_PAIRS = [
 // Fast lookup map
 const ARTICLE_MAP = {};
 ARTICLES.forEach(a => { ARTICLE_MAP[a.id] = a; });
+
+/* ==========================================================================
+   VISUAL & MEMORIZATION METADATA (PILLAR COLORS, FLAGS, MNEMONICS, COMPARE)
+   ========================================================================== */
+
+const PILLAR_META = {
+  'Constitutional Philosophy': { color: '#f59e0b', short: 'Philosophy', icon: '✦' },
+  'Territory & Citizenship':   { color: '#38bdf8', short: 'Territory',  icon: '◎' },
+  'Rights, Duties & Directives': { color: '#a78bfa', short: 'Rights/DPSP', icon: '⚖' },
+  'Union Government':          { color: '#60a5fa', short: 'Union',      icon: '🏛' },
+  'State Government':          { color: '#22d3ee', short: 'States',     icon: '◈' },
+  'Local & Special Governance':{ color: '#34d399', short: 'Local/Spl',  icon: '⬡' },
+  'Federalism & Finance':      { color: '#fb923c', short: 'Fed/Finance',icon: '⇄' },
+  'Constitutional Bodies':     { color: '#f472b6', short: 'Bodies',     icon: '◆' },
+  'Emergency & Amendments':    { color: '#fb7185', short: 'Emg/Amend',  icon: '⚡' }
+};
+
+const PART_PILLAR_MAP = {
+  'Preamble': 'Constitutional Philosophy',
+  'Part I': 'Territory & Citizenship',
+  'Part II': 'Territory & Citizenship',
+  'Part III': 'Rights, Duties & Directives',
+  'Part IV': 'Rights, Duties & Directives',
+  'Part IV-A': 'Rights, Duties & Directives',
+  'Part V': 'Union Government',
+  'Part VI': 'State Government',
+  'Part VII': 'Local & Special Governance',
+  'Part VIII': 'Local & Special Governance',
+  'Part IX': 'Local & Special Governance',
+  'Part IX-A': 'Local & Special Governance',
+  'Part IX-B': 'Local & Special Governance',
+  'Part X': 'Local & Special Governance',
+  'Part XI': 'Federalism & Finance',
+  'Part XII': 'Federalism & Finance',
+  'Part XIII': 'Federalism & Finance',
+  'Part XIV': 'Constitutional Bodies',
+  'Part XIV-A': 'Constitutional Bodies',
+  'Part XV': 'Constitutional Bodies',
+  'Part XVI': 'Local & Special Governance',
+  'Part XVII': 'Local & Special Governance',
+  'Part XVIII': 'Emergency & Amendments',
+  'Part XIX': 'Emergency & Amendments',
+  'Part XX': 'Emergency & Amendments',
+  'Part XXI': 'Local & Special Governance',
+  'Part XXII': 'Constitutional Philosophy'
+};
+
+const SOURCE_BADGES = {
+  'USA':           { flag: '🇺🇸', label: 'USA' },
+  'UK':            { flag: '🇬🇧', label: 'UK' },
+  'Ireland':       { flag: '🇮🇪', label: 'Ireland' },
+  'Canada':        { flag: '🇨🇦', label: 'Canada' },
+  'Australia':     { flag: '🇦🇺', label: 'Australia' },
+  'Weimar':        { flag: '🇩🇪', label: 'Weimar Germany' },
+  'Japan':         { flag: '🇯🇵', label: 'Japan' },
+  'South Africa':  { flag: '🇿🇦', label: 'South Africa' },
+  'USSR':          { flag: '🇷🇺', label: 'USSR' },
+  'GoI Act 1935':  { flag: '📜', label: 'GoI Act 1935' },
+  'Indigenous':    { flag: '🇮🇳', label: 'Indigenous' }
+};
+
+// Curated exam mnemonics & rapid memory anchors
+const MEMORY_HOOKS = {
+  'preamble':   'SS-S-DR (42nd Amend added S-S-I): Socialist, Secular, Integrity · Date of adoption: 26 Nov 1949',
+  'a1':         'Union of States = Indestructible Union of Destructible States (Territory > Union)',
+  'a4':         '2 + 3 → Simple Majority (Art. 4 kicks Art. 2 & 3 laws OUTSIDE Art. 368)',
+  'a13':        'Art. 13 = Shield against unconstitutional laws (Judicial Review engine)',
+  'a14':        'Rule of Law (UK: negative equality) + Equal Protection (USA: positive equality)',
+  'a15':        '5 grounds: R-R-C-S-P (Religion, Race, Caste, Sex, Place of birth) — Citizens ONLY',
+  'a16':        '7 grounds: Art. 15 (R-R-C-S-P) + D-R (Descent, Residence) — Citizens ONLY',
+  'a17':        '17 = Absolute ban (NO exceptions; State + private)',
+  'a19':        '6 Freedoms = S-A-A-M-R-P (Speech, Assembly, Assoc/Co-op, Move, Reside, Profession) · Lost Property (19(1)(f)) in 44th',
+  'a20':        '3 Protections: E-D-S (Ex-post-facto criminal, Double jeopardy, Self-incrimination) — NEVER suspended',
+  'a21':        'Gopalan (1950, narrow) → Maneka Gandhi (1978, due process) · Golden Triangle = 14 + 19 + 21',
+  'a21a':       '86th Amend Trio (2002): Art. 21A (6–14 FR) ↔ Art. 45 (<6 DPSP) ↔ Art. 51A(k) (Parent Duty)',
+  'a22':        'Punitive = 24 hr magistrate rule · Preventive = 3 months cap (44th Amend 2-mo unnotified)',
+  'a23':        'Traffic + Begar + Forced Labour banned (minimum-wage violation counts!)',
+  'a24':        '24 = Below 14 in factory/mine/hazardous work',
+  'a29':        '29 protects ANY section of citizens (majority + minority); 30 = religious/linguistic minorities only',
+  'a31c':       '31A (estates) · 31B (9th Sch — post 24 Apr 1973 open to review!) · 31C (39(b)&(c) over 14 & 19)',
+  'a32':        '5 Writs = H-M-P-C-Q: Habeas Corpus, Mandamus, Prohibition, Certiorari, Quo Warranto',
+  'a39':        '39(b) material resources + 39(c) wealth concentration = shielded by Art. 31C',
+  'a39a':       '42nd Amend added 4 DPSPs: 39(f) · 39A · 43A · 48A',
+  'a40':        '40 → 73rd Amend (1992) → Part IX (243–243O) → 11th Schedule (29 subjects)',
+  'a43a':       '43A = 42nd Amend (Workers) · 43B = 97th Amend 2011 (Co-operatives)',
+  'a44':        '4-4 = Uniform (same digits!) Civil Code for citizens',
+  'a45':        'Age < 6 yrs now (6–14 moved to Art. 21A by 86th Amend)',
+  'a48':        'Environment twin: Art. 48A (DPSP) ↔ Art. 51A(g) (Duty) — both 42nd Amend!',
+  'a51':        '51 = International peace (51 = last DPSP before 51A Duties)',
+  'a51a':       'Swaran Singh (10 duties, 42nd) + 11th duty 51A(k) (86th) · Tax duty was REJECTED',
+  'a52-55':     'Election = ELECTED only (MPs + State MLAs + Delhi/Puducherry/J&K) · No MLCs, no nominated!',
+  'a56-61':     'Impeachment (61) = 2/3 TOTAL strength · Nominated MPs VOTE here; State MLAs do NOT',
+  'a63-71':     'VP Election = ALL MPs (elected + nominated); NO State MLAs · Removal: effective RS + simple LS',
+  'a72':        '72 vs 161: Add +89 shortcut! Pres pardons Death & Court Martial; Governor CANNOT',
+  'a74':        '74 (+89 = 163): 42nd bound advice · 44th allowed 1 return · No constitutional discretion for Pres',
+  'a75':        '75 (+89 = 164): 91st Amend = 15% cap · Collective resp. to LOK SABHA only',
+  'a76':        '76 (+89 = 165): AG = highest law officer, speaks in Parliament (Art. 88), NO vote',
+  'a79-82':     '79 = Pres + LS + RS · 107th Amend (2026): LS cap 850, freeze till 2051',
+  'a83-85':     'Min age: LS 25, RS 30, Pres/VP 35, Panchayat 21 · Max session gap: 6 months',
+  'a99-106':    '102(1) Office of Profit → Pres + ECI · 102(2) 10th Sch Defection → Speaker/Chairman',
+  'a107-108':   'Joint Sitting (108): Ordinary & Fin bills ONLY · 3 times: Dowry (61), Bank (78), POTA (02) · Never Money/368!',
+  'a109-110':   'Money Bill: LS only · Speaker final · RS has 14 days · NO Joint Sitting · NO Suspensive Veto',
+  'a111':       '3 Vetoes: Absolute · Suspensive (not Money) · Pocket (no time limit) · Must assent 368 bills (24th)',
+  'a112-117':   'Constitution says "Annual Financial Statement" (112), NOT "Budget"',
+  'a123':       '123 ↔ 213 (swap digits!) · Max life = 6 months + 6 weeks · Cannot amend Constitution',
+  'a124':       'SC retire = 65 yrs (HC = 62 yrs) · Removal: 2/3 P&V + >50% Total in SAME session',
+  'a131':       'Art. 131 = Original AND Exclusive (excludes River Water disputes → Art. 262)',
+  'a141-142':   '141 = Binding law · 142 = Complete Justice (UNIQUE to SC — HCs lack 142!)',
+  'a143':       'Public importance = MAY advise · Pre-1950 treaty = MUST advise · Never binding',
+  'a148-151':   'CAG = 6 yrs / 65 yrs · Audits BOTH Union & States · Auditor only (not Comptroller)',
+  'a153':       '7th Amend (1956): 1 Governor for 2+ States · Pleasure of President · Oath by HC CJ',
+  'a161':       'Can commute/remit/suspend death sentence — CANNOT pardon death or Court Martial',
+  'a163':       'Explicit Constitutional Discretion for Governor (unlike President under Art. 74)',
+  'a164':       'State CoM: 15% cap, MIN 12 ministers · Tribal Minister: C-J-M-O (CG, JH, MP, OD)',
+  'a168-171':   '6 Bicameral States: KUMB-AT (KA, UP, MH, Bihar, AP, TS) · Art. 169 = Simple Majority',
+  'a196-198':   'State Council delay = 3 + 1 = 4 months max · NO Joint Sitting in States!',
+  'a200-201':   'Governor has 4th option: Reserve bill for President (mandatory if endangering HC)',
+  'a202-207':   'HC Judge Salary → State CFI · HC Judge Pension → Consolidated Fund of INDIA!',
+  'a213':       'Swap 123 → 213 · Needs President’s prior instructions in 3 cases',
+  'a214-225':   'HC judges appointed & removed by President · Oath by Governor · Retire at 62 (15th Amend)',
+  'a226':       'HC Writs (226) > SC Writs (32) in scope (includes ordinary legal rights), discretionary',
+  'a239aa':     '69th Amend (1991): Delhi cap 10% (7 min) · No Police/Public Order/Land · CM by PRESIDENT',
+  'a243':       '243A Gram Sabha · 243D 1/3 Women · 243F Age 21 · 243G 11th Sch (29) · 243I SFC · 243K SEC',
+  'a243p':      '74th Amend: 12th Sch (18 matters) · DPC (243ZD) · MPC (243ZE) · SEC (243ZA)',
+  'a243zh':     'Rajendra N. Shah (2021): Valid ONLY for Multi-State Co-ops (no 50% state ratification)',
+  'a244':       '6th Schedule = AMTM (Assam, Meghalaya, Tripura, Mizoram) — NO Manipur, NO Nagaland!',
+  'a245-246':   '42nd Amend shifted 5 subjects to Concurrent: E-F-W-P-A (Edu, Forests, Weights, Protection/Wildlife, Admin of Justice)',
+  'a246a':      '101st Amend (2016): Simultaneous GST power · IGST exclusive to Parliament',
+  'a249':       'RS Exclusive Power #1 (2/3 P&V): State List in national interest (1 yr renewable)',
+  'a256-257':   'Classic Chain: Art. 256/257 (Directions) → Art. 365 (Failure) → Art. 356 (Pres. Rule)',
+  'a262':       'River disputes BAR courts (incl. Art. 131), though Art. 136 SLP still survives',
+  'a263':       'Inter-State Council = CONSTITUTIONAL (263) · Zonal Councils = STATUTORY (1956 Act)',
+  'a265-267':   '266(1) Consolidated (Act needed) · 266(2) Public Acct (Exec) · 267 Contingency (Pres)',
+  'a270-271':   'Cess & Surcharge (271) go 100% to Centre — NOT in divisible pool! No surcharge on GST',
+  'a275':       '275 = Statutory (FC recs) · 282 = Discretionary (Centrally Sponsored Schemes)',
+  'a279a':      'GST Council: Centre = 1/3 · States = 2/3 · Quorum = 50% · Pass = 3/4 (75%) weighted',
+  'a280-281':   'Finance Comm every 5 yrs · Chairman + 4 members · Advisory · 16th FC (2026–31)',
+  'a292-293':   'Centre borrows India + abroad · States borrow INDIA ONLY',
+  'a300a':      '44th Amend moved Property out of Part III → Constitutional Legal Right (HC 226 only)',
+  'a312':       'RS Exclusive Power #2 (2/3 P&V): New All-India Services (IFoS 1966; AIJS added by 42nd)',
+  'a315-323':   'SPSC appointed by Governor, removed ONLY by PRESIDENT (317) · Age: UPSC 65, SPSC 62',
+  'a323a':      '323A = Parliament ONLY (Service) · 323B = Parliament OR State (Other) · Subject to HC 226',
+  'a324-329':   '61st Amend (1988): Voting age 21 → 18 · Local polls by SEC (NOT ECI!)',
+  'a330-334a':  '104th ended Anglo-Indian · 106th added 33% Women (334A) · NO quota in RS or Councils!',
+  'a338':       '338 NCSC (65th) · 338A NCST (89th) · 338B NCBC (102nd) · NHRC/NCW/NCM = Statutory!',
+  'a343-351':   '8th Sch = 22 languages (14 + 1 Sindhi[21st] + 3 KMN[71st] + 4 BDMS[92nd]) · NO English!',
+  'a352':       '352: 1 mo · Special Maj · Written "Cabinet" (44th) · Grounds: W-E-AR (not Internal Dist.)',
+  'a356':       '356: 2 mo · Simple Maj · Max 3 yrs · NO effect on FRs or HC · S.R. Bommai (1994)',
+  'a358':       '358 = Auto-suspends Art. 19 in EXTERNAL Emergency ONLY (not Armed Rebellion)',
+  'a359':       '359 = Suspends COURT REMEDY (except Art. 20 & 21 — permanently immune!)',
+  'a360':       '360: 2 mo · Simple Maj · Indefinite (no renewal!) · Cuts SC/HC salaries · Never used',
+  'a368':       'NO prior Pres permission · NO Joint Sitting · Private member allowed · 24th: Assent mandatory',
+  'a371':       '371A Nagaland · 371F Sikkim · 371G Mizoram · 371J Hyderabad-Karnataka (98th Amend)',
+  'a393-395':   '393 Title · 394 Start (26 Jan 1950) · 394A Hindi (58th) · 395 Repealed GoI 1935 & 1947 Act'
+};
+
+// High-yield "Quick Compare" exam pairs shown directly in Inspector
+const QUICK_COMPARE = {
+  'a15': ['a16'], 'a16': ['a15'],
+  'a21a': ['a45', 'a51a'], 'a45': ['a21a', 'a51a'],
+  'a32': ['a226'], 'a226': ['a32'],
+  'a72': ['a161'], 'a161': ['a72'],
+  'a74': ['a163'], 'a163': ['a74'],
+  'a75': ['a164'], 'a164': ['a75'],
+  'a107-108': ['a196-198'], 'a196-198': ['a107-108'],
+  'a111': ['a200-201'], 'a200-201': ['a111'],
+  'a123': ['a213'], 'a213': ['a123'],
+  'a124': ['a214-225'], 'a214-225': ['a124'],
+  'a131': ['a262'], 'a262': ['a131'],
+  'a243': ['a243p'], 'a243p': ['a243'],
+  'a249': ['a312'], 'a312': ['a249'],
+  'a275': ['a282'], 'a282': ['a275'],
+  'a352': ['a356', 'a360'], 'a356': ['a352', 'a360'], 'a360': ['a352', 'a356'],
+  'a358': ['a359'], 'a359': ['a358']
+};
+
+// Instant-jump hot articles shown when search box is focused & empty
+const HOT_ARTICLES = ['a14', 'a21', 'a32', 'a51a', 'a72', 'a123', 'a226', 'a243', 'a280-281', 'a352', 'a356', 'a368'];
+
+// Canonical Schedule cross-links so the violet "Schedules" overlay lights up real connections
+const SCHEDULE_EDGES = [
+  ['a1', 'a2', '1st Sch: Union & States'],
+  ['a1', 'a3', '1st Sch: State Reorganization'],
+  ['a3', 'a79-82', '4th Sch: RS Seat Allocation'],
+  ['a4', 'a79-82', '4th Sch: Automatic Change'],
+  ['a56-61', 'a153', '2nd Sch: Head Emoluments'],
+  ['a124', 'a214-225', '2nd & 3rd Sch: Judges'],
+  ['a75', 'a164', '3rd Sch: Minister Oaths'],
+  ['a244', 'a275', '6th Sch: Tribal Grants'],
+  ['a245-246', 'a246a', '7th Sch: GST Overlay'],
+  ['a245-246', 'a249', '7th Sch: State List Override'],
+  ['a245-246', 'a253', '7th Sch: Treaty Override'],
+  ['a245-246', 'a254', '7th Sch: Concurrent List'],
+  ['a245-246', 'a262', '7th Sch: Water vs Rivers'],
+  ['a31c', 'a368', '9th Sch: Basic Structure Check'],
+  ['a99-106', 'a177-195', '10th Sch: Anti-Defection'],
+  ['a40', 'a243', '11th Sch: 29 Panchayat Items'],
+  ['a243', 'a243p', '11th vs 12th Schedule']
+];
+
+SCHEDULE_EDGES.forEach(([fromId, toId, label]) => {
+  const fromArt = ARTICLE_MAP[fromId];
+  const toArt = ARTICLE_MAP[toId];
+  if (!fromArt || !toArt) return;
+  if (!fromArt.relations.some(r => r.to === toId && r.type === 'schedule')) {
+    fromArt.relations.push({ to: toId, type: 'schedule', label });
+  }
+});
+
+// Helper to get an article's pillar color safely
+function getPillarColor(pillarOrPart) {
+  const pillar = PILLAR_META[pillarOrPart] ? pillarOrPart : (PART_PILLAR_MAP[pillarOrPart] || 'Constitutional Philosophy');
+  return PILLAR_META[pillar]?.color || '#f59e0b';
+}
+
+// Compute proportional Part segments for the Art. 1–395 constitutional heatmap ribbon
+const PART_RIBBON_SEGMENTS = (() => {
+  const byPart = new Map();
+  ARTICLES.forEach(a => {
+    if (!a.part || a.part === 'Preamble') return;
+    if (!byPart.has(a.part)) {
+      byPart.set(a.part, { part: a.part, start: a.numStart, end: a.numEnd, items: [] });
+    }
+    const seg = byPart.get(a.part);
+    seg.start = Math.min(seg.start, a.numStart);
+    seg.end = Math.max(seg.end, a.numEnd);
+    seg.items.push(a);
+  });
+  return Array.from(byPart.values()).map(seg => ({
+    ...seg,
+    color: getPillarColor(seg.part),
+    label: PARTS_META.find(p => p.id === seg.part)?.name || seg.part
+  }));
+})();
+
+const LANDMARK_TICKS = [14, 21, 32, 51, 72, 123, 148, 226, 243, 280, 324, 352, 368];

@@ -1,21 +1,55 @@
 /* ==========================================================================
-   2. APPLICATION STATE & PERSISTENCE
+   2. APPLICATION STATE, HELPERS & PERSISTENCE
    ========================================================================== */
 const state = {
   view: 'graph',            // 'graph' | 'matrix' | 'mirror'
   groupBy: 'part',          // 'part' | 'pillar' | 'organ' | 'tier' | 'majority' | 'justiciability' | 'schedule' | 'borrowedFrom' | 'yield'
   selectedId: 'a32',
+  hoveredId: null,
   expandedGroups: new Set(['Part III', 'Part V']),
   recallMode: 'study',      // 'study' | 'hide-title' | 'hide-num'
   highYieldOnly: false,
   reviseOnly: false,
+  unseenOnly: false,
   activeRelations: new Set(['parallel', 'checks', 'conflict', 'schedule', 'amendment']),
-  mastery: JSON.parse(localStorage.getItem('samvidhan_mastery_v1') || '{}'),
+  mastery: (() => {
+    try { return JSON.parse(localStorage.getItem('samvidhan_mastery_v1') || '{}'); }
+    catch (e) { return {}; }
+  })(),
   transform: { x: 80, y: 40, k: 0.92 },
   isDragging: false,
   dragStart: { x: 0, y: 0 },
-  currentGroups: []
+  currentGroups: [],
+  quizMode: 'art-to-prov',  // 'art-to-prov' | 'prov-to-art' | 'trap'
+  quizScope: 'branch',      // 'branch' | 'mirror'
+  quizStreak: 0,
+  searchActiveIdx: -1
 };
+
+const GROUP_PALETTE = ['#60a5fa', '#22d3ee', '#34d399', '#fbbf24', '#fb923c', '#f472b6', '#a78bfa', '#fb7185', '#38bdf8'];
+
+function escHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getGroupColor(g, idx = 0) {
+  if (state.groupBy === 'part') return getPillarColor(g.id);
+  if (state.groupBy === 'pillar') return PILLAR_META[g.id]?.color || GROUP_PALETTE[idx % GROUP_PALETTE.length];
+  if (state.groupBy === 'yield') {
+    return g.id === 'High' ? '#f59e0b' : g.id === 'Medium' ? '#60a5fa' : '#94a3b8';
+  }
+  return GROUP_PALETTE[idx % GROUP_PALETTE.length];
+}
+
+function getMarkerId(prefix, relType) {
+  const map = { parallel: 'cyan', checks: 'amber', conflict: 'rose', schedule: 'violet', amendment: 'emerald' };
+  return `${prefix}-${map[relType] || 'cyan'}`;
+}
 
 function saveMastery() {
   try { localStorage.setItem('samvidhan_mastery_v1', JSON.stringify(state.mastery)); } catch (e) {}
@@ -26,6 +60,14 @@ function getMastery(id) {
   return state.mastery[id] || 'unseen';
 }
 
+function cycleMastery(id) {
+  const order = ['unseen', 'revise', 'mastered'];
+  const next = order[(order.indexOf(getMastery(id)) + 1) % order.length];
+  state.mastery[id] = next;
+  saveMastery();
+  renderAll();
+}
+
 function updateMasteryMeter() {
   const total = ARTICLES.length;
   const mastered = ARTICLES.filter(a => getMastery(a.id) === 'mastered').length;
@@ -34,13 +76,30 @@ function updateMasteryMeter() {
   document.getElementById('mastery-fill').style.width = `${pct}%`;
 }
 
+function updateRelationCounts() {
+  const counts = { parallel: 0, checks: 0, conflict: 0, schedule: 0, amendment: 0 };
+  ARTICLES.forEach(a => {
+    (a.relations || []).forEach(r => {
+      if (counts[r.type] !== undefined) counts[r.type]++;
+    });
+  });
+  Object.entries(counts).forEach(([k, v]) => {
+    const el = document.querySelector(`[data-cnt="${k}"]`);
+    if (el) el.textContent = v;
+  });
+  const activeEl = document.getElementById('rel-active-count');
+  if (activeEl) activeEl.textContent = `${state.activeRelations.size}/5`;
+}
+
 /* ==========================================================================
    3. GROUPING & FILTERING ENGINE (9 PARENT PARAMETERS)
    ========================================================================== */
 function getFilteredArticles() {
   return ARTICLES.filter(a => {
+    const st = getMastery(a.id);
     if (state.highYieldOnly && a.yield !== 'High') return false;
-    if (state.reviseOnly && getMastery(a.id) !== 'revise') return false;
+    if (state.reviseOnly && st !== 'revise') return false;
+    if (state.unseenOnly && st !== 'unseen') return false;
     return true;
   });
 }
@@ -54,11 +113,9 @@ function computeGroups() {
       map.set(sid, { id: sid, name: `${meta.name}: ${meta.title}`, subtitle: meta.articles, items: [] });
     });
     list.forEach(a => {
-      if (a.schedules && a.schedules.length) {
-        a.schedules.forEach(sid => {
-          if (map.has(sid)) map.get(sid).items.push(a);
-        });
-      }
+      (a.schedules || []).forEach(sid => {
+        if (map.has(sid)) map.get(sid).items.push(a);
+      });
     });
     return Array.from(map.values()).filter(g => g.items.length > 0);
   }
@@ -83,14 +140,14 @@ function computeGroups() {
 
   const groups = Array.from(map.values());
   if (state.groupBy === 'yield') {
-    const order = { 'High': 1, 'Medium': 2, 'Reference': 3 };
+    const order = { High: 1, Medium: 2, Reference: 3 };
     groups.sort((x, y) => (order[x.id] || 9) - (order[y.id] || 9));
   }
   return groups;
 }
 
 /* ==========================================================================
-   4. LEFT TREE NAVIGATOR & SEARCH
+   4. LEFT TREE NAVIGATOR & SEARCH (WITH HOT JUMPS & HIGHLIGHTING)
    ========================================================================== */
 function renderTree() {
   const container = document.getElementById('tree-container');
@@ -98,25 +155,43 @@ function renderTree() {
   container.innerHTML = '';
 
   if (!groups.length) {
-    container.innerHTML = '<div style="padding:16px;color:var(--text-muted);text-align:center;">No articles match current filters.</div>';
+    container.innerHTML = '<div style="padding:18px;color:var(--text-muted);text-align:center;font-size:12px;">No articles match active filters.<br><button class="try-btn" id="clear-filters-btn" style="margin-top:8px;">Clear Filters</button></div>';
+    const btn = document.getElementById('clear-filters-btn');
+    if (btn) {
+      btn.onclick = () => {
+        state.highYieldOnly = false;
+        state.reviseOnly = false;
+        state.unseenOnly = false;
+        document.getElementById('filter-high-yield').classList.remove('active');
+        document.getElementById('filter-revise').classList.remove('active');
+        document.getElementById('filter-unseen').classList.remove('active');
+        renderAll();
+      };
+    }
     return;
   }
 
-  groups.forEach(g => {
+  groups.forEach((g, idx) => {
     const isExpanded = state.expandedGroups.has(g.id);
     const masteredCnt = g.items.filter(i => getMastery(i.id) === 'mastered').length;
+    const pct = g.items.length ? Math.round((masteredCnt / g.items.length) * 100) : 0;
+    const grpColor = getGroupColor(g, idx);
 
     const div = document.createElement('div');
     div.className = `tree-group ${isExpanded ? 'expanded' : ''}`;
+    div.style.setProperty('--grp-color', grpColor);
 
     const head = document.createElement('div');
     head.className = 'tree-group-header';
     head.innerHTML = `
-      <div class="tree-group-title">
-        <span style="font-size:10px;color:var(--text-muted);">${isExpanded ? '▾' : '▸'}</span>
-        <span class="tree-group-name" title="${g.name}">${g.name}</span>
+      <div class="tree-group-top">
+        <div class="tree-group-title">
+          <span style="font-size:10px;color:${grpColor};">${isExpanded ? '▾' : '▸'}</span>
+          <span class="tree-group-name" title="${escHtml(g.name)}">${escHtml(g.name)}</span>
+        </div>
+        <span class="tree-count" title="${masteredCnt}/${g.items.length} mastered">${masteredCnt ? `${masteredCnt}/` : ''}${g.items.length}</span>
       </div>
-      <span class="tree-count" title="${masteredCnt} mastered">${g.items.length}</span>
+      <div class="tree-mini-bar"><div class="tree-mini-fill" style="width:${pct}%"></div></div>
     `;
     head.onclick = () => {
       if (state.expandedGroups.has(g.id)) state.expandedGroups.delete(g.id);
@@ -129,15 +204,16 @@ function renderTree() {
     g.items.forEach(a => {
       const node = document.createElement('div');
       node.className = `tree-node ${state.selectedId === a.id ? 'selected' : ''}`;
+      node.dataset.id = a.id;
       const st = getMastery(a.id);
       const artText = state.recallMode === 'hide-num' ? 'Art. ???' : a.article;
       const lblText = state.recallMode === 'hide-title' ? '••••••••••' : a.title;
       node.innerHTML = `
-        <span class="tree-node-art">${artText}</span>
-        <span class="tree-node-lbl">${lblText}</span>
+        <span class="tree-node-art">${escHtml(artText)}</span>
+        <span class="tree-node-lbl">${escHtml(lblText)}</span>
         <span class="status-dot status-${st}"></span>
       `;
-      node.onclick = () => selectArticle(a.id, true);
+      node.onclick = () => selectArticle(a.id, true, true);
       children.appendChild(node);
     });
 
@@ -147,7 +223,6 @@ function renderTree() {
   });
 }
 
-// Fuzzy Search (Supports exact numbers 1–395, sub-articles like 243D, 334A, Schedules, Amendments)
 function searchArticles(query) {
   const q = query.trim().toLowerCase();
   if (!q) return [];
@@ -160,15 +235,17 @@ function searchArticles(query) {
     const titleLow = a.title.toLowerCase();
     const essLow = a.essence.toLowerCase();
     const partLow = a.part.toLowerCase();
+    const hookLow = (MEMORY_HOOKS[a.id] || '').toLowerCase();
     const amendsLow = a.amendments.join(' ').toLowerCase();
-    const schedsLow = a.schedules.map(s => SCHEDULES_META[s] ? SCHEDULES_META[s].name + ' ' + SCHEDULES_META[s].title : '').join(' ').toLowerCase();
+    const schedsLow = a.schedules.map(s => SCHEDULES_META[s] ? `${SCHEDULES_META[s].name} ${SCHEDULES_META[s].title}` : '').join(' ').toLowerCase();
 
     if (artLow.includes(q)) score += 100;
     if (qNum !== null && qNum >= a.numStart && qNum <= a.numEnd && a.numStart > 0) score += 90;
     if (titleLow.includes(q)) score += 60;
-    if (partLow.includes(q)) score += 30;
     if (schedsLow.includes(q)) score += 45;
     if (amendsLow.includes(q)) score += 40;
+    if (partLow.includes(q)) score += 30;
+    if (hookLow.includes(q)) score += 25;
     if (essLow.includes(q)) score += 20;
     return { article: a, score };
   })
@@ -177,43 +254,104 @@ function searchArticles(query) {
   .slice(0, 12);
 }
 
+function highlightMatch(text, query) {
+  const safe = escHtml(text);
+  const q = query.trim();
+  if (!q) return safe;
+  const escapedQ = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return safe.replace(new RegExp(`(${escapedQ})`, 'ig'), '<mark>$1</mark>');
+}
+
+function renderSearchDropdown(query) {
+  const resultsEl = document.getElementById('search-results');
+  const clearBtn = document.getElementById('search-clear-btn');
+  const kbdHint = document.getElementById('search-kbd');
+  const hasQ = query.trim().length > 0;
+  clearBtn.classList.toggle('visible', hasQ);
+  kbdHint.style.display = hasQ ? 'none' : '';
+  state.searchActiveIdx = -1;
+
+  if (!hasQ) {
+    const chips = HOT_ARTICLES.map(id => {
+      const a = ARTICLE_MAP[id];
+      return a ? `<button type="button" class="hot-chip" data-hot="${a.id}" title="${escHtml(a.title)}">${escHtml(a.article)}</button>` : '';
+    }).join('');
+    resultsEl.innerHTML = `<div class="search-section-hdr">⚡ Hot Exam Articles — Quick Jump</div><div class="hot-grid">${chips}</div>`;
+    resultsEl.classList.add('open');
+    resultsEl.querySelectorAll('.hot-chip').forEach(btn => {
+      btn.onclick = () => {
+        selectArticle(btn.dataset.hot, true, true);
+        resultsEl.classList.remove('open');
+      };
+    });
+    return;
+  }
+
+  const hits = searchArticles(query);
+  if (!hits.length) {
+    resultsEl.innerHTML = `<div style="padding:12px;color:var(--text-muted);text-align:center;font-size:11.5px;">No match for “${escHtml(query)}”</div>`;
+    resultsEl.classList.add('open');
+    return;
+  }
+
+  resultsEl.innerHTML = hits.map((h, i) => `
+    <div class="search-item" role="option" data-id="${h.article.id}" data-idx="${i}">
+      <div class="search-item-top">
+        <span style="color:var(--accent-gold);font-family:var(--font-mono);">${highlightMatch(h.article.article, query)}</span>
+        <span style="font-size:10px;color:var(--text-muted);">${escHtml(h.article.part)}</span>
+      </div>
+      <div class="search-item-sub">${highlightMatch(h.article.title, query)}</div>
+    </div>
+  `).join('');
+  resultsEl.classList.add('open');
+  resultsEl.querySelectorAll('.search-item').forEach(el => {
+    el.onclick = () => {
+      selectArticle(el.dataset.id, true, true);
+      resultsEl.classList.remove('open');
+      document.getElementById('search-input').value = '';
+      clearBtn.classList.remove('visible');
+      kbdHint.style.display = '';
+    };
+  });
+}
+
 /* ==========================================================================
-   5. VIEW 1: INTERACTIVE SVG SEMANTIC GRAPH ENGINE
+   5. VIEW 1: INTERACTIVE SVG SEMANTIC GRAPH ENGINE (SPOTLIGHT & LABELS)
    ========================================================================== */
 function renderGraph() {
   const vp = document.getElementById('graph-viewport');
   vp.innerHTML = '';
 
   const groups = state.currentGroups;
-  const rootPos = { x: 40, y: 0 };
-  const groupX = 300;
-  const articleX = 620;
+  const rootPos = { x: 36, y: 0 };
+  const groupX = 296;
+  const articleX = 616;
 
-  let curY = 40;
+  let curY = 58;
   const groupNodes = [];
   const articleNodes = [];
   const articlePosMap = {};
 
-  groups.forEach(g => {
+  groups.forEach((g, idx) => {
     const isExp = state.expandedGroups.has(g.id);
+    const color = getGroupColor(g, idx);
     const startY = curY;
     if (isExp && g.items.length) {
       g.items.forEach(a => {
-        const ay = curY;
-        articleNodes.push({ data: a, x: articleX, y: ay, groupId: g.id });
-        articlePosMap[a.id] = { x: articleX, y: ay };
-        curY += 46;
+        articleNodes.push({ data: a, x: articleX, y: curY, groupId: g.id, color });
+        articlePosMap[a.id] = { x: articleX, y: curY };
+        curY += 48;
       });
-      const midY = (startY + (curY - 46)) / 2;
-      groupNodes.push({ data: g, x: groupX, y: midY, expanded: true });
-      curY += 18;
+      const midY = (startY + (curY - 48)) / 2;
+      groupNodes.push({ data: g, x: groupX, y: midY, expanded: true, color });
+      curY += 20;
     } else {
-      groupNodes.push({ data: g, x: groupX, y: curY, expanded: false });
+      groupNodes.push({ data: g, x: groupX, y: curY, expanded: false, color });
       curY += 48;
     }
   });
 
-  rootPos.y = groupNodes.length ? (groupNodes[0].y + groupNodes[groupNodes.length - 1].y) / 2 : 120;
+  rootPos.y = groupNodes.length ? (groupNodes[0].y + groupNodes[groupNodes.length - 1].y) / 2 : 140;
 
   const ns = 'http://www.w3.org/2000/svg';
   const mk = (tag, attrs) => {
@@ -222,15 +360,18 @@ function renderGraph() {
     return el;
   };
 
+  const hasHover = Boolean(state.hoveredId && articlePosMap[state.hoveredId]);
+
   // Layer 1: Structural Hierarchy Edges
   const edgeLayer = mk('g', { id: 'edge-layer' });
   groupNodes.forEach(gn => {
     const path = mk('path', {
-      d: `M ${rootPos.x + 170} ${rootPos.y} C ${rootPos.x + 235} ${rootPos.y}, ${gn.x - 65} ${gn.y}, ${gn.x} ${gn.y}`,
+      class: 'graph-edge graph-hier-edge',
+      d: `M ${rootPos.x + 174} ${rootPos.y} C ${rootPos.x + 235} ${rootPos.y}, ${gn.x - 65} ${gn.y}, ${gn.x} ${gn.y}`,
       fill: 'none',
-      stroke: gn.expanded ? 'var(--accent-gold)' : 'var(--border-strong)',
-      'stroke-width': gn.expanded ? 1.8 : 1.1,
-      opacity: gn.expanded ? 0.75 : 0.45
+      stroke: gn.expanded ? gn.color : 'var(--border-strong)',
+      'stroke-width': gn.expanded ? 1.9 : 1.1,
+      opacity: gn.expanded ? 0.72 : 0.42
     });
     edgeLayer.appendChild(path);
   });
@@ -240,19 +381,24 @@ function renderGraph() {
     if (!parent) return;
     const isSel = an.data.id === state.selectedId;
     const path = mk('path', {
-      d: `M ${parent.x + 210} ${parent.y} C ${parent.x + 265} ${parent.y}, ${an.x - 55} ${an.y}, ${an.x} ${an.y}`,
+      class: 'graph-edge graph-art-edge',
+      'data-art-id': an.data.id,
+      d: `M ${parent.x + 216} ${parent.y} C ${parent.x + 270} ${parent.y}, ${an.x - 55} ${an.y}, ${an.x} ${an.y}`,
       fill: 'none',
       stroke: isSel ? 'var(--accent-gold)' : 'var(--border-strong)',
-      'stroke-width': isSel ? 2.2 : 1.1,
+      'stroke-width': isSel ? 2.4 : 1.15,
       opacity: isSel ? 0.95 : 0.5
     });
     edgeLayer.appendChild(path);
   });
   vp.appendChild(edgeLayer);
 
-  // Layer 2: Cross-Relation Semantic Arcs (between visible articles)
+  // Layer 2: Cross-Relation Semantic Arcs + Focused Edge Labels
   const relLayer = mk('g', { id: 'rel-layer' });
+  const labelLayer = mk('g', { id: 'rel-label-layer' });
   const drawnPairs = new Set();
+  const renderedArcs = [];
+
   articleNodes.forEach(an => {
     const a = an.data;
     (a.relations || []).forEach(rel => {
@@ -263,55 +409,78 @@ function renderGraph() {
       if (drawnPairs.has(pairKey)) return;
       drawnPairs.add(pairKey);
 
-      const isFocus = (a.id === state.selectedId || rel.to === state.selectedId);
-      const x1 = an.x + 240;
+      const x1 = an.x + 252;
       const y1 = an.y;
-      const x2 = targetPos.x + 240;
+      const x2 = targetPos.x + 252;
       const y2 = targetPos.y;
       const dist = Math.abs(y2 - y1);
-      const curve = Math.min(260, 50 + dist * 0.35);
+      const curve = Math.min(275, 58 + dist * 0.36);
       const color = RELATION_COLORS[rel.type] || '#94a3b8';
 
       const arc = mk('path', {
+        class: 'graph-edge graph-rel-edge',
+        'data-from': a.id,
+        'data-to': rel.to,
+        'data-type': rel.type,
         d: `M ${x1} ${y1} C ${x1 + curve} ${y1}, ${x2 + curve} ${y2}, ${x2} ${y2}`,
         fill: 'none',
         stroke: color,
-        'stroke-width': isFocus ? 2.6 : 1.2,
-        'stroke-dasharray': isFocus ? 'none' : '4 3',
-        opacity: isFocus ? 0.95 : 0.28,
-        'marker-end': isFocus ? `url(#arrow-${rel.type === 'parallel' ? 'cyan' : rel.type === 'checks' ? 'amber' : rel.type === 'conflict' ? 'rose' : rel.type === 'schedule' ? 'violet' : 'emerald'})` : ''
+        'stroke-width': 1.25,
+        'stroke-dasharray': '4 3',
+        opacity: 0.25
       });
       relLayer.appendChild(arc);
+      renderedArcs.push({ from: a.id, to: rel.to, type: rel.type, label: rel.label, x1, y1, x2, y2, curve, color, el: arc });
     });
   });
   vp.appendChild(relLayer);
 
   // Layer 3: Root Node
-  const rootG = mk('g', { transform: `translate(${rootPos.x}, ${rootPos.y - 24})`, style: 'cursor:pointer;' });
-  rootG.appendChild(mk('rect', { width: 170, height: 48, rx: 10, fill: 'var(--bg-panel)', stroke: 'var(--accent-gold)', 'stroke-width': 2 }));
-  const rt1 = mk('text', { x: 85, y: 21, 'text-anchor': 'middle', fill: 'var(--accent-gold)', 'font-family': 'var(--font-serif)', 'font-weight': 700, 'font-size': 13 });
+  const rootG = mk('g', {
+    class: 'graph-node graph-root-node',
+    transform: `translate(${rootPos.x}, ${rootPos.y - 28})`,
+    style: 'cursor:pointer;'
+  });
+  rootG.appendChild(mk('rect', {
+    width: 174, height: 56, rx: 11,
+    fill: 'var(--bg-panel)', stroke: 'var(--accent-gold)', 'stroke-width': 2.2,
+    filter: 'url(#glow-gold)'
+  }));
+  const rt1 = mk('text', { x: 87, y: 23, 'text-anchor': 'middle', fill: 'var(--accent-gold)', 'font-family': 'var(--font-serif)', 'font-weight': 700, 'font-size': 13.5 });
   rt1.textContent = 'Constitution of India';
-  const rt2 = mk('text', { x: 85, y: 37, 'text-anchor': 'middle', fill: 'var(--text-secondary)', 'font-size': 10 });
-  rt2.textContent = `${ARTICLES.length} Bare Act Nodes · 12 Sch.`;
+  const rt2 = mk('text', { x: 87, y: 40, 'text-anchor': 'middle', fill: 'var(--text-secondary)', 'font-size': 10 });
+  rt2.textContent = `${ARTICLES.length} Nodes · 12 Schedules`;
   rootG.appendChild(rt1); rootG.appendChild(rt2);
-  rootG.onclick = () => selectArticle('preamble', false);
+  rootG.onclick = () => selectArticle('preamble', true, true);
   vp.appendChild(rootG);
 
-  // Layer 4: Parent Group Nodes
+  // Layer 4: Parent Group Nodes (with Pillar Accent & Mastery Mini-Bar)
   groupNodes.forEach(gn => {
     const g = gn.data;
-    const gg = mk('g', { transform: `translate(${gn.x}, ${gn.y - 18})`, style: 'cursor:pointer;' });
+    const masteredCnt = g.items.filter(i => getMastery(i.id) === 'mastered').length;
+    const barW = 196 * (g.items.length ? masteredCnt / g.items.length : 0);
+    const gg = mk('g', {
+      class: 'graph-node graph-group-node',
+      transform: `translate(${gn.x}, ${gn.y - 19})`,
+      style: 'cursor:pointer;'
+    });
     gg.appendChild(mk('rect', {
-      width: 210, height: 36, rx: 8,
+      width: 216, height: 38, rx: 8,
       fill: gn.expanded ? 'var(--bg-panel-elev)' : 'var(--bg-panel)',
-      stroke: gn.expanded ? 'var(--accent-gold)' : 'var(--border-strong)',
-      'stroke-width': gn.expanded ? 1.6 : 1
+      stroke: gn.expanded ? gn.color : 'var(--border-strong)',
+      'stroke-width': gn.expanded ? 1.8 : 1
     }));
-    const t = mk('text', { x: 10, y: 22, fill: 'var(--text-primary)', 'font-weight': 600, 'font-size': 11.5 });
-    const label = g.name.length > 26 ? g.name.slice(0, 25) + '…' : g.name;
+    gg.appendChild(mk('rect', { x: 0, y: 0, width: 4.5, height: 38, rx: 2, fill: gn.color }));
+    gg.appendChild(mk('rect', { x: 10, y: 31, width: 196, height: 2.5, rx: 1.2, fill: 'var(--border-subtle)' }));
+    if (barW > 0) {
+      gg.appendChild(mk('rect', { x: 10, y: 31, width: barW, height: 2.5, rx: 1.2, fill: 'var(--accent-emerald)' }));
+    }
+
+    const t = mk('text', { x: 11, y: 21, fill: 'var(--text-primary)', 'font-weight': 600, 'font-size': 11.4 });
+    const label = g.name.length > 25 ? `${g.name.slice(0, 24)}…` : g.name;
     t.textContent = `${gn.expanded ? '▾' : '▸'} ${label}`;
-    const c = mk('text', { x: 198, y: 22, 'text-anchor': 'end', fill: 'var(--text-muted)', 'font-family': 'var(--font-mono)', 'font-size': 10 });
-    c.textContent = g.items.length;
+    const c = mk('text', { x: 206, y: 21, 'text-anchor': 'end', fill: masteredCnt ? 'var(--accent-emerald)' : 'var(--text-muted)', 'font-family': 'var(--font-mono)', 'font-size': 10 });
+    c.textContent = masteredCnt ? `${masteredCnt}/${g.items.length}` : g.items.length;
     gg.appendChild(t); gg.appendChild(c);
     gg.onclick = () => {
       if (state.expandedGroups.has(g.id)) state.expandedGroups.delete(g.id);
@@ -321,42 +490,120 @@ function renderGraph() {
     vp.appendChild(gg);
   });
 
-  // Layer 5: Article Nodes
+  // Layer 5: Article Nodes (with Mastery Stripe, Memory Hook Cue & Hidden-Link Badge)
   articleNodes.forEach(an => {
     const a = an.data;
     const isSel = a.id === state.selectedId;
     const st = getMastery(a.id);
     const stColor = st === 'mastered' ? '#34d399' : st === 'revise' ? '#fb7185' : '#64748b';
+    const hiddenLinks = (a.relations || []).filter(r => state.activeRelations.has(r.type) && !articlePosMap[r.to]).length;
 
-    const ag = mk('g', { transform: `translate(${an.x}, ${an.y - 17})`, style: 'cursor:pointer;' });
+    const ag = mk('g', {
+      class: 'graph-node graph-art-node',
+      'data-art-id': a.id,
+      transform: `translate(${an.x}, ${an.y - 18})`,
+      style: 'cursor:pointer;'
+    });
     ag.appendChild(mk('rect', {
-      width: 240, height: 34, rx: 7,
+      width: 252, height: 36, rx: 7,
       fill: isSel ? 'var(--bg-hover)' : 'var(--bg-card)',
       stroke: isSel ? 'var(--accent-gold)' : 'var(--border-strong)',
-      'stroke-width': isSel ? 2.2 : 1
+      'stroke-width': isSel ? 2.4 : 1.1,
+      filter: isSel ? 'url(#glow-gold)' : ''
     }));
-    // Left status stripe
-    ag.appendChild(mk('rect', { x: 0, y: 0, width: 4, height: 34, rx: 2, fill: stColor }));
+    ag.appendChild(mk('rect', { x: 0, y: 0, width: 4.5, height: 36, rx: 2, fill: stColor }));
 
     const artLbl = (state.recallMode === 'hide-num' && !isSel) ? 'Art. ???' : a.article;
-    const titleStr = (state.recallMode === 'hide-title' && !isSel) ? 'Click to reveal provision' : (a.title.length > 26 ? a.title.slice(0, 25) + '…' : a.title);
+    const titleStr = (state.recallMode === 'hide-title' && !isSel)
+      ? 'Click to reveal provision'
+      : (a.title.length > 28 ? `${a.title.slice(0, 27)}…` : a.title);
 
-    const t1 = mk('text', { x: 11, y: 14, fill: 'var(--accent-gold)', 'font-family': 'var(--font-mono)', 'font-weight': 700, 'font-size': 10.5 });
-    t1.textContent = artLbl;
-    const t2 = mk('text', { x: 11, y: 27, fill: 'var(--text-primary)', 'font-size': 10.5 });
+    const t1 = mk('text', { x: 11, y: 14, fill: 'var(--accent-gold)', 'font-family': 'var(--font-mono)', 'font-weight': 700, 'font-size': 10.4 });
+    t1.textContent = artLbl + (MEMORY_HOOKS[a.id] ? ' · 🧠' : '');
+    const t2 = mk('text', { x: 11, y: 28, fill: 'var(--text-primary)', 'font-size': 10.4 });
     t2.textContent = titleStr;
-
     ag.appendChild(t1); ag.appendChild(t2);
-    ag.onclick = () => selectArticle(a.id, false);
+
+    if (hiddenLinks > 0) {
+      const badgeG = mk('g', { transform: 'translate(216, 6)' });
+      badgeG.appendChild(mk('rect', { width: 30, height: 15, rx: 7.5, fill: 'var(--bg-panel-elev)', stroke: 'var(--border-strong)', 'stroke-width': 0.8 }));
+      const bt = mk('text', { x: 15, y: 11, 'text-anchor': 'middle', fill: 'var(--accent-cyan)', 'font-family': 'var(--font-mono)', 'font-size': 8.8, 'font-weight': 700 });
+      bt.textContent = `${hiddenLinks}↗`;
+      badgeG.appendChild(bt);
+      ag.appendChild(badgeG);
+    }
+
+    ag.onclick = () => selectArticle(a.id, true, true);
+    ag.onmouseenter = () => {
+      state.hoveredId = a.id;
+      applySpotlight(a.id, true);
+    };
+    ag.onmouseleave = () => {
+      state.hoveredId = null;
+      applySpotlight(state.selectedId, false);
+    };
     vp.appendChild(ag);
   });
 
+  // Render labels on top of all nodes so they never get occluded
+  vp.appendChild(labelLayer);
+
+  // In-place spotlight update (no DOM teardown on hover, so clicks never drop!)
+  function applySpotlight(activeId, dimOthers) {
+    const conn = new Set();
+    if (activeId && articlePosMap[activeId]) {
+      conn.add(activeId);
+      renderedArcs.forEach(arc => {
+        if (arc.from === activeId) conn.add(arc.to);
+        if (arc.to === activeId) conn.add(arc.from);
+      });
+    }
+    const doDim = Boolean(dimOthers && activeId && articlePosMap[activeId]);
+
+    vp.querySelectorAll('.graph-root-node, .graph-group-node, .graph-hier-edge').forEach(el => {
+      el.classList.toggle('graph-dim', doDim);
+    });
+    vp.querySelectorAll('.graph-art-node, .graph-art-edge').forEach(el => {
+      el.classList.toggle('graph-dim', doDim && !conn.has(el.dataset.artId));
+    });
+
+    labelLayer.innerHTML = '';
+    renderedArcs.forEach(arc => {
+      const isFocus = (arc.from === activeId || arc.to === activeId);
+      arc.el.classList.toggle('graph-dim', doDim && !isFocus);
+      arc.el.setAttribute('stroke-width', isFocus ? '2.6' : '1.25');
+      arc.el.setAttribute('opacity', isFocus ? '0.95' : '0.25');
+      if (isFocus) {
+        arc.el.removeAttribute('stroke-dasharray');
+        arc.el.setAttribute('marker-end', `url(#${getMarkerId('arrow', arc.type)})`);
+        if (arc.label) {
+          const mx = 0.125 * arc.x1 + 0.375 * (arc.x1 + arc.curve) + 0.375 * (arc.x2 + arc.curve) + 0.125 * arc.x2;
+          const my = 0.5 * arc.y1 + 0.5 * arc.y2;
+          const txt = arc.label.length > 26 ? `${arc.label.slice(0, 25)}…` : arc.label;
+          const w = Math.max(66, txt.length * 5.9 + 14);
+          const lg = mk('g', { transform: `translate(${mx - w / 2}, ${my - 9})`, style: 'pointer-events:none;' });
+          lg.appendChild(mk('rect', { width: w, height: 18, rx: 9, fill: 'var(--bg-panel)', stroke: arc.color, 'stroke-width': 1.2, opacity: 0.96 }));
+          const lt = mk('text', { x: w / 2, y: 12.5, 'text-anchor': 'middle', fill: arc.color, 'font-size': 9.4, 'font-weight': 700 });
+          lt.textContent = txt;
+          lg.appendChild(lt);
+          labelLayer.appendChild(lg);
+        }
+      } else {
+        arc.el.setAttribute('stroke-dasharray', '4 3');
+        arc.el.removeAttribute('marker-end');
+      }
+    });
+  }
+
+  applySpotlight(hasHover ? state.hoveredId : state.selectedId, hasHover);
   applyTransform();
 }
 
 function applyTransform() {
   const vp = document.getElementById('graph-viewport');
   vp.setAttribute('transform', `translate(${state.transform.x}, ${state.transform.y}) scale(${state.transform.k})`);
+  const zEl = document.getElementById('zoom-pct');
+  if (zEl) zEl.textContent = `${Math.round(state.transform.k * 100)}%`;
 }
 
 function fitGraphView() {
@@ -366,34 +613,64 @@ function fitGraphView() {
     const bbox = vp.getBBox();
     if (!bbox.width || !bbox.height) return;
     const rect = svg.getBoundingClientRect();
-    const pad = 40;
-    const k = Math.min(1.15, Math.max(0.35, Math.min((rect.width - pad * 2) / bbox.width, (rect.height - pad * 2) / bbox.height)));
+    const pad = 44;
+    const k = Math.min(1.12, Math.max(0.32, Math.min((rect.width - pad * 2) / bbox.width, (rect.height - pad * 2) / bbox.height)));
     state.transform.k = k;
     state.transform.x = (rect.width - bbox.width * k) / 2 - bbox.x * k;
-    state.transform.y = (rect.height - bbox.height * k) / 2 - bbox.y * k;
+    state.transform.y = (rect.height - bbox.height * k) / 2 - bbox.y * k + 12;
     applyTransform();
   } catch (e) {}
 }
 
 /* ==========================================================================
-   6. VIEW 2: CONSTITUTIONAL ARCHITECTURE MATRIX (WITH LIVE SVG ARCS)
+   6. VIEW 2: CONSTITUTIONAL ARCHITECTURE MATRIX (HEATMAP + LABELLED ARCS)
    ========================================================================== */
 function renderMatrix() {
+  const statsEl = document.getElementById('matrix-stats');
   const grid = document.getElementById('matrix-grid');
   grid.innerHTML = '';
+
+  const total = ARTICLES.length;
+  const mastered = ARTICLES.filter(a => getMastery(a.id) === 'mastered').length;
+  const revise = ARTICLES.filter(a => getMastery(a.id) === 'revise').length;
+  const unseen = total - mastered - revise;
+  const highY = ARTICLES.filter(a => a.yield === 'High').length;
+  const mPct = Math.round((mastered / total) * 100);
+  const rPct = Math.round((revise / total) * 100);
+
+  statsEl.innerHTML = `
+    <div class="stat-group">
+      <span class="stat-badge"><span class="status-dot status-mastered"></span>${mastered} Mastered</span>
+      <span class="stat-badge"><span class="status-dot status-revise"></span>${revise} Revise</span>
+      <span class="stat-badge"><span class="status-dot status-unseen"></span>${unseen} Unseen</span>
+      <span class="stat-badge" style="color:var(--accent-gold);">★ ${highY} High-Yield</span>
+    </div>
+    <div class="matrix-progress-bar" title="${mPct}% mastered · ${rPct}% flagged for revision">
+      <div class="mp-mastered" style="width:${mPct}%"></div>
+      <div class="mp-revise" style="width:${rPct}%"></div>
+    </div>
+    <div style="font-size:10.8px;color:var(--text-muted);">Click any tile to draw live relation arcs · 🧠 = Memory Hook</div>
+  `;
+
   const groups = state.currentGroups;
-
   const selArt = ARTICLE_MAP[state.selectedId];
-  const relatedIds = new Set((selArt?.relations || []).filter(r => state.activeRelations.has(r.type)).map(r => r.to));
+  const relMap = new Map();
+  (selArt?.relations || []).forEach(r => {
+    if (state.activeRelations.has(r.type)) relMap.set(r.to, r.type);
+  });
 
-  groups.forEach(g => {
+  groups.forEach((g, idx) => {
+    const color = getGroupColor(g, idx);
+    const masteredCnt = g.items.filter(i => getMastery(i.id) === 'mastered').length;
     const card = document.createElement('div');
     card.className = 'matrix-group-card';
+    card.style.setProperty('--grp-color', color);
     card.innerHTML = `
       <div class="matrix-group-head">
-        <div class="matrix-group-name">${g.name}</div>
-        <span class="tree-count">${g.items.length}</span>
+        <div class="matrix-group-name">${escHtml(g.name)}</div>
+        <span class="tree-count" style="color:${masteredCnt ? 'var(--accent-emerald)' : 'var(--text-muted)'}">${masteredCnt}/${g.items.length}</span>
       </div>
+      <div class="tree-mini-bar"><div class="tree-mini-fill" style="width:${g.items.length ? Math.round((masteredCnt / g.items.length) * 100) : 0}%"></div></div>
     `;
     const tiles = document.createElement('div');
     tiles.className = 'matrix-tiles';
@@ -401,22 +678,26 @@ function renderMatrix() {
     g.items.forEach(a => {
       const tile = document.createElement('div');
       const isSel = a.id === state.selectedId;
-      const isRel = relatedIds.has(a.id);
-      tile.className = `matrix-tile ${isSel ? 'selected' : ''} ${isRel ? 'related-highlight' : ''}`;
+      const relType = relMap.get(a.id);
+      const st = getMastery(a.id);
+      tile.className = `matrix-tile ${isSel ? 'selected' : ''} ${relType ? 'related-highlight' : ''} ${st === 'mastered' ? 'mastered-tile' : st === 'revise' ? 'revise-tile' : ''}`;
+      if (relType) tile.style.setProperty('--rel-color', RELATION_COLORS[relType]);
       tile.dataset.id = a.id;
 
       const blurNum = state.recallMode === 'hide-num' && !isSel ? 'recall-blur' : '';
       const blurTitle = state.recallMode === 'hide-title' && !isSel ? 'recall-blur' : '';
-      const st = getMastery(a.id);
 
       tile.innerHTML = `
         <div class="tile-top">
-          <span class="tile-art ${blurNum}">${a.article}</span>
-          <span class="status-dot status-${st}"></span>
+          <span class="tile-art ${blurNum}">${escHtml(a.article)}</span>
+          <span style="display:inline-flex;align-items:center;gap:3px;">
+            ${MEMORY_HOOKS[a.id] ? '<span class="tile-hook-dot" title="Includes Memory Hook">🧠</span>' : ''}
+            <span class="status-dot status-${st}"></span>
+          </span>
         </div>
-        <div class="tile-title ${blurTitle}">${a.title}</div>
+        <div class="tile-title ${blurTitle}">${escHtml(a.title)}</div>
       `;
-      tile.onclick = () => selectArticle(a.id, false);
+      tile.onclick = () => selectArticle(a.id, false, false);
       tiles.appendChild(tile);
     });
 
@@ -431,7 +712,9 @@ function drawMatrixArcs() {
   const svg = document.getElementById('matrix-arc-svg');
   const wrap = document.getElementById('matrix-wrap');
   if (!svg || !wrap || state.view !== 'matrix') return;
-  svg.innerHTML = '';
+
+  // Keep <defs> intact while clearing previous paths
+  svg.querySelectorAll('path, circle, g.m-label').forEach(el => el.remove());
 
   const selArt = ARTICLE_MAP[state.selectedId];
   if (!selArt) return;
@@ -443,38 +726,75 @@ function drawMatrixArcs() {
   const y1 = sr.top - wrapRect.top + sr.height / 2;
 
   const ns = 'http://www.w3.org/2000/svg';
-  (selArt.relations || []).forEach(rel => {
+  const mk = (tag, attrs) => {
+    const el = document.createElementNS(ns, tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    return el;
+  };
+
+  (selArt.relations || []).forEach((rel, i) => {
     if (!state.activeRelations.has(rel.type)) return;
     const dstEl = wrap.querySelector(`.matrix-tile[data-id="${rel.to}"]`);
     if (!dstEl) return;
     const dr = dstEl.getBoundingClientRect();
     const x2 = dr.left - wrapRect.left + dr.width / 2;
     const y2 = dr.top - wrapRect.top + dr.height / 2;
+    const color = RELATION_COLORS[rel.type] || '#22d3ee';
     const mx = (x1 + x2) / 2;
-    const my = Math.min(y1, y2) - 45;
+    const archLift = 48 + (i % 3) * 18;
+    const my = Math.min(y1, y2) - archLift;
 
-    const p = document.createElementNS(ns, 'path');
-    p.setAttribute('d', `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`);
-    p.setAttribute('fill', 'none');
-    p.setAttribute('stroke', RELATION_COLORS[rel.type] || '#22d3ee');
-    p.setAttribute('stroke-width', '2.4');
-    p.setAttribute('opacity', '0.85');
-    svg.appendChild(p);
+    svg.appendChild(mk('path', {
+      d: `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`,
+      fill: 'none',
+      stroke: color,
+      'stroke-width': '2.2',
+      opacity: '0.88',
+      'marker-end': `url(#${getMarkerId('m-arrow', rel.type)})`
+    }));
+    svg.appendChild(mk('circle', { cx: x1, cy: y1, r: 4, fill: 'var(--accent-gold)', stroke: 'var(--bg-panel)', 'stroke-width': 1.4 }));
+    svg.appendChild(mk('circle', { cx: x2, cy: y2, r: 4, fill: color, stroke: 'var(--bg-panel)', 'stroke-width': 1.4 }));
+
+    if (rel.label) {
+      const lx = 0.25 * x1 + 0.5 * mx + 0.25 * x2;
+      const ly = 0.25 * y1 + 0.5 * my + 0.25 * y2;
+      const txt = rel.label.length > 22 ? `${rel.label.slice(0, 21)}…` : rel.label;
+      const w = Math.max(58, txt.length * 5.6 + 12);
+      const lg = mk('g', { class: 'm-label', transform: `translate(${lx - w / 2}, ${ly - 8})` });
+      lg.appendChild(mk('rect', { width: w, height: 16, rx: 8, fill: 'var(--bg-panel)', stroke: color, 'stroke-width': 1, opacity: 0.96 }));
+      const lt = mk('text', { x: w / 2, y: 11.2, 'text-anchor': 'middle', fill: color, 'font-size': 8.8, 'font-weight': 700 });
+      lt.textContent = txt;
+      lg.appendChild(lt);
+      svg.appendChild(lg);
+    }
   });
 }
 
 /* ==========================================================================
-   7. VIEW 3: UNION <-> STATE PARALLEL MIRROR
+   7. VIEW 3: UNION <-> STATE PARALLEL MIRROR (CHEAT-SHEET + QUIZ)
    ========================================================================== */
 function renderMirror() {
   const container = document.getElementById('mirror-container');
   container.innerHTML = `
+    <div class="mirror-cheatsheet">
+      <div class="cheat-pills">
+        <span class="cheat-pill"><strong>+89 Rule:</strong> Art. 72→161, 74→163, 75→164, 76→165</span>
+        <span class="cheat-pill"><strong>Death Pardon:</strong> President Only</span>
+        <span class="cheat-pill"><strong>Const. Discretion:</strong> Governor Only (163)</span>
+        <span class="cheat-pill"><strong>Joint Sitting:</strong> Union Only (108)</span>
+        <span class="cheat-pill"><strong>Writs:</strong> HC (226) &gt; SC (32)</span>
+      </div>
+      <button class="ctrl-btn primary" id="quiz-mirror-btn">⚡ Quiz Mirror Pairs</button>
+    </div>
+
     <div class="mirror-header">
-      <div class="mirror-col-title" style="color:var(--accent-gold);">Part V · Union Government</div>
-      <div style="display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--text-muted);font-weight:700;">PARALLEL</div>
-      <div class="mirror-col-title" style="color:var(--accent-cyan);">Part VI · State Government</div>
+      <div class="mirror-col-title" style="color:var(--accent-blue);">🏛 Part V · Union Government</div>
+      <div style="display:flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--text-muted);font-weight:700;letter-spacing:0.06em;">EXAM DIFF</div>
+      <div class="mirror-col-title" style="color:var(--accent-cyan);">◈ Part VI · State Government</div>
     </div>
   `;
+
+  document.getElementById('quiz-mirror-btn').onclick = () => launchBranchQuiz('mirror');
 
   MIRROR_PAIRS.forEach(pair => {
     const u = ARTICLE_MAP[pair.union];
@@ -484,53 +804,84 @@ function renderMirror() {
     const row = document.createElement('div');
     row.className = 'mirror-row';
 
-    const mkCard = (a) => {
+    const mkCard = (a, cls) => {
       const isSel = a.id === state.selectedId;
       const blurNum = state.recallMode === 'hide-num' && !isSel ? 'recall-blur' : '';
       const blurTitle = state.recallMode === 'hide-title' && !isSel ? 'recall-blur' : '';
       return `
-        <div class="mirror-card ${isSel ? 'selected' : ''}" data-id="${a.id}">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
-            <span class="tile-art ${blurNum}">${a.article}</span>
+        <div class="mirror-card ${cls} ${isSel ? 'selected' : ''}" data-id="${a.id}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="tile-art ${blurNum}">${escHtml(a.article)} ${MEMORY_HOOKS[a.id] ? '🧠' : ''}</span>
             <span class="status-dot status-${getMastery(a.id)}"></span>
           </div>
-          <div style="font-weight:600;font-size:12.5px;" class="${blurTitle}">${a.title}</div>
-          <div style="font-size:11px;color:var(--text-secondary);margin-top:3px;" class="${blurTitle}">${a.essence}</div>
+          <div style="font-weight:600;font-size:12.4px;" class="${blurTitle}">${escHtml(a.title)}</div>
+          <div style="font-size:10.9px;color:var(--text-secondary);line-height:1.35;" class="${blurTitle}">${escHtml(a.essence)}</div>
         </div>
       `;
     };
 
     row.innerHTML = `
-      ${mkCard(u)}
+      ${mkCard(u, 'union-card')}
       <div class="mirror-bridge">
-        <div class="mirror-bridge-label">${pair.label}</div>
+        <div class="mirror-bridge-label">${escHtml(pair.label)}</div>
         <div class="mirror-bridge-line"></div>
-        <div style="font-size:10px;color:var(--text-secondary);line-height:1.25;">${pair.diff}</div>
+        <div class="mirror-diff">${escHtml(pair.diff)}</div>
       </div>
-      ${mkCard(s)}
+      ${mkCard(s, 'state-card')}
     `;
 
     row.querySelectorAll('.mirror-card').forEach(el => {
-      el.onclick = () => selectArticle(el.dataset.id, false);
+      el.onclick = () => selectArticle(el.dataset.id, false, false);
     });
     container.appendChild(row);
   });
 }
 
 /* ==========================================================================
-   8. RIGHT INSPECTOR & BOTTOM POSITION BAR
+   8. RIGHT INSPECTOR & PROPORTIONAL COLOR CONSTITUTION MAP BAR
    ========================================================================== */
+function renderPositionRibbon() {
+  const segWrap = document.getElementById('linear-segments');
+  const tickWrap = document.getElementById('linear-ticks');
+  const marker = document.getElementById('linear-marker');
+  if (!segWrap || !tickWrap || !marker) return;
+
+  const selArt = ARTICLE_MAP[state.selectedId] || ARTICLES[0];
+  const totalSpan = 395;
+
+  segWrap.innerHTML = PART_RIBBON_SEGMENTS.map(seg => {
+    const widthPct = Math.max(1.2, ((Math.max(seg.end, seg.start) - seg.start + 1) / totalSpan) * 100);
+    const masteredCnt = seg.items.filter(i => getMastery(i.id) === 'mastered').length;
+    const isActive = selArt.part === seg.part;
+    return `<div class="linear-seg ${isActive ? 'active-seg' : ''}" data-jump="${seg.items[0].id}" style="width:${widthPct}%;background:${seg.color};" title="${escHtml(seg.label)} (Art. ${seg.start}${seg.end > seg.start ? `–${seg.end}` : ''}) · ${masteredCnt}/${seg.items.length} mastered"></div>`;
+  }).join('');
+
+  tickWrap.innerHTML = LANDMARK_TICKS.map(num =>
+    `<div class="linear-tick" style="left:${(num / totalSpan) * 100}%;" title="Art. ${num}"></div>`
+  ).join('');
+
+  const pct = selArt.numStart > 0 ? Math.min(100, Math.max(1, (selArt.numStart / totalSpan) * 100)) : 0.6;
+  marker.style.left = `${pct}%`;
+  marker.style.background = getPillarColor(selArt.pillar);
+}
+
 function renderInspector() {
   const body = document.getElementById('inspector-body');
   const a = ARTICLE_MAP[state.selectedId] || ARTICLES[0];
+  const idx = ARTICLES.findIndex(x => x.id === a.id);
+  const prevArt = idx > 0 ? ARTICLES[idx - 1] : null;
+  const nextArt = idx < ARTICLES.length - 1 ? ARTICLES[idx + 1] : null;
   const st = getMastery(a.id);
+  const pillarCol = getPillarColor(a.pillar);
+  const srcInfo = SOURCE_BADGES[a.borrowedFrom] || { flag: '📘', label: a.borrowedFrom };
+  const hook = MEMORY_HOOKS[a.id];
 
   const schedHtml = a.schedules.length
-    ? a.schedules.map(sid => `<span class="chip" style="border-color:var(--accent-violet);color:var(--accent-violet);">${SCHEDULES_META[sid]?.name}: ${SCHEDULES_META[sid]?.title}</span>`).join('')
+    ? a.schedules.map(sid => `<span class="chip" style="border-color:var(--accent-violet);color:var(--accent-violet);cursor:default;">${escHtml(SCHEDULES_META[sid]?.name)}: ${escHtml(SCHEDULES_META[sid]?.title)}</span>`).join('')
     : '<span style="font-size:11px;color:var(--text-muted);">No direct Schedule link</span>';
 
   const amendHtml = a.amendments.length
-    ? a.amendments.map(am => `<span class="chip" style="border-color:var(--accent-emerald);color:var(--accent-emerald);">${am}</span>`).join('')
+    ? a.amendments.map(am => `<span class="chip" style="border-color:var(--accent-emerald);color:var(--accent-emerald);cursor:default;">${escHtml(am)}</span>`).join('')
     : '<span style="font-size:11px;color:var(--text-muted);">Original text / No major amendment</span>';
 
   const relHtml = (a.relations && a.relations.length)
@@ -538,57 +889,92 @@ function renderInspector() {
         const target = ARTICLE_MAP[r.to];
         if (!target) return '';
         const col = RELATION_COLORS[r.type] || '#94a3b8';
-        return `<button class="rel-chip" data-jump="${r.to}" style="border-left:3px solid ${col};">
-          <strong>${target.article}</strong> · ${r.label}
+        return `<button class="rel-chip" data-jump="${target.id}" style="border-left:3px solid ${col};" title="${escHtml(RELATION_LABELS[r.type] || r.type)}">
+          <strong style="color:${col};">${escHtml(target.article)}</strong> · ${escHtml(r.label)}
         </button>`;
       }).join('')
     : '<span style="font-size:11px;color:var(--text-muted);">No cross-article links mapped</span>';
 
+  const compareIds = QUICK_COMPARE[a.id] || [];
+  const compareHtml = compareIds.length
+    ? `<div class="insp-card">
+         <div class="insp-card-title"><span>⚖ Quick Exam Compare</span><span style="font-size:9px;color:var(--accent-cyan);">Click to switch</span></div>
+         <div class="compare-grid">
+           ${compareIds.map(cid => {
+             const ca = ARTICLE_MAP[cid];
+             if (!ca) return '';
+             return `<div class="compare-item" data-jump="${ca.id}">
+               <div class="compare-top"><span>${escHtml(a.article)} vs ${escHtml(ca.article)}</span><span>→</span></div>
+               <div class="compare-body"><strong>${escHtml(ca.title)}:</strong> ${escHtml(ca.upscTrap)}</div>
+             </div>`;
+           }).join('')}
+         </div>
+       </div>`
+    : '';
+
   body.innerHTML = `
-    <div class="insp-badge-row">
-      <span class="insp-art-badge">${a.article}</span>
-      <span class="chip" style="font-weight:600;">${a.yield} Yield</span>
+    <div class="insp-nav-row">
+      <button class="insp-nav-btn" ${prevArt ? `data-jump="${prevArt.id}"` : 'disabled style="opacity:0.4;cursor:default;"'}>← ${prevArt ? escHtml(prevArt.article) : 'Start'}</button>
+      <button class="insp-nav-btn" ${nextArt ? `data-jump="${nextArt.id}"` : 'disabled style="opacity:0.4;cursor:default;"'}>${nextArt ? escHtml(nextArt.article) : 'End'} →</button>
     </div>
 
-    <div class="insp-title">${a.title}</div>
+    <div class="insp-badge-row">
+      <div class="insp-badges-left">
+        <span class="insp-art-badge" style="border-color:${pillarCol};color:${pillarCol};background:${pillarCol}1f;">${escHtml(a.article)}</span>
+        <span class="yield-badge yield-${escHtml(a.yield)}">${escHtml(a.yield)} Yield</span>
+      </div>
+      <span class="src-badge" title="Borrowed Constitutional Source">${srcInfo.flag} ${escHtml(srcInfo.label)}</span>
+    </div>
 
-    <div class="mastery-controls">
+    <div>
+      <div class="insp-title">${escHtml(a.title)}</div>
+      <div class="insp-sub-line">
+        <span class="pillar-dot" style="background:${pillarCol};"></span>
+        <span>${escHtml(a.part)} · ${escHtml(a.chapter)}</span>
+      </div>
+    </div>
+
+    <div class="mastery-controls" title="Keyboard shortcut: M to cycle mastery">
       <button class="m-btn ${st === 'unseen' ? 'active-unseen' : ''}" data-st="unseen">○ Unseen</button>
       <button class="m-btn ${st === 'revise' ? 'active-revise' : ''}" data-st="revise">↻ Revise</button>
       <button class="m-btn ${st === 'mastered' ? 'active-mastered' : ''}" data-st="mastered">✓ Mastered</button>
     </div>
 
-    <div class="insp-meta-grid">
-      <div class="meta-box"><div class="meta-k">Part</div><div class="meta-v">${a.part}</div></div>
-      <div class="meta-box"><div class="meta-k">Semantic Pillar</div><div class="meta-v">${a.pillar}</div></div>
-      <div class="meta-box"><div class="meta-k">Organ of State</div><div class="meta-v">${a.organ}</div></div>
-      <div class="meta-box"><div class="meta-k">Governance Tier</div><div class="meta-v">${a.tier}</div></div>
-      <div class="meta-box"><div class="meta-k">Amendment Majority</div><div class="meta-v">${a.majority}</div></div>
-      <div class="meta-box"><div class="meta-k">Borrowed Source</div><div class="meta-v">${a.borrowedFrom}</div></div>
+    ${hook ? `<div class="hook-box"><strong>🧠 Memory Hook / Mnemonic</strong>${escHtml(hook)}</div>` : ''}
+
+    <div class="trap-box">
+      <strong>⚠ Critical Exam Trap / Exception</strong>
+      ${escHtml(a.upscTrap)}
     </div>
 
     <div class="insp-card">
       <div class="insp-card-title">Bare Act Essence</div>
-      <div style="font-size:12.5px;color:var(--text-primary);">${a.essence}</div>
+      <div style="font-size:12.2px;color:var(--text-primary);line-height:1.5;">${escHtml(a.essence)}</div>
     </div>
 
     <div class="insp-card">
-      <div class="insp-card-title">Key Provisions & Clauses</div>
-      <ul class="insp-list">${a.keyPoints.map(k => `<li>${k}</li>`).join('')}</ul>
+      <div class="insp-card-title">Key Provisions &amp; Clauses</div>
+      <ul class="insp-list">${a.keyPoints.map(k => `<li>${escHtml(k)}</li>`).join('')}</ul>
     </div>
 
-    <div class="trap-box">
-      <strong>⚠ Critical Exam Trap / Exception</strong>
-      ${a.upscTrap}
+    ${compareHtml}
+
+    <div class="insp-meta-grid">
+      <div class="meta-box"><div class="meta-k">Semantic Pillar</div><div class="meta-v" style="color:${pillarCol};">${escHtml(a.pillar)}</div></div>
+      <div class="meta-box"><div class="meta-k">Organ of State</div><div class="meta-v">${escHtml(a.organ)}</div></div>
+      <div class="meta-box"><div class="meta-k">Governance Tier</div><div class="meta-v">${escHtml(a.tier)}</div></div>
+      <div class="meta-box"><div class="meta-k">Amendment Rule</div><div class="meta-v">${escHtml(a.majority)}</div></div>
+      <div class="meta-box"><div class="meta-k">Justiciability</div><div class="meta-v">${escHtml(a.justiciability)}</div></div>
+      <div class="meta-box"><div class="meta-k">Source</div><div class="meta-v">${srcInfo.flag} ${escHtml(srcInfo.label)}</div></div>
     </div>
 
     <div class="insp-card">
-      <div class="insp-card-title">Interactive Semantic Relations (Click to Jump)</div>
+      <div class="insp-card-title">Semantic Relations (${a.relations.length}) — Click to Jump</div>
       <div class="rel-chip-list">${relHtml}</div>
     </div>
 
     <div class="insp-card">
-      <div class="insp-card-title">Amendments & Linked Schedules</div>
+      <div class="insp-card-title">Amendments &amp; Linked Schedules</div>
       <div class="filter-row" style="margin-top:0;">${amendHtml} ${schedHtml}</div>
     </div>
   `;
@@ -602,61 +988,101 @@ function renderInspector() {
   });
 
   body.querySelectorAll('[data-jump]').forEach(btn => {
-    btn.onclick = () => selectArticle(btn.dataset.jump, true);
+    btn.onclick = () => selectArticle(btn.dataset.jump, true, true);
   });
 
-  // Update Bottom Position Ribbon
+  // Update Bottom Position Ribbon & Breadcrumb
   const dimLabel = document.getElementById('group-by-select').selectedOptions[0].textContent.replace(/^\d+\.\s*/, '');
   document.getElementById('breadcrumb').innerHTML = `
-    <span>Constitution</span> › <span>${dimLabel}</span> › <span>${a.part}</span> › <strong>${a.article}: ${a.title}</strong>
+    <span>Constitution</span> › <span>${escHtml(dimLabel)}</span> › <span>${escHtml(a.part)}</span> › <strong>${escHtml(a.article)}: ${escHtml(a.title)}</strong>
   `;
-  const pct = a.numStart > 0 ? Math.min(100, Math.max(1, (a.numStart / 395) * 100)) : 0.5;
-  document.getElementById('linear-marker').style.left = `${pct}%`;
+  renderPositionRibbon();
 }
 
-function selectArticle(id, autoExpand) {
+function selectArticle(id, autoExpand, scrollIntoView) {
   if (!ARTICLE_MAP[id]) return;
   state.selectedId = id;
   if (autoExpand) {
-    const a = ARTICLE_MAP[id];
     const grp = state.currentGroups.find(g => g.items.some(i => i.id === id));
     if (grp) state.expandedGroups.add(grp.id);
   }
   renderAll();
+  if (scrollIntoView) {
+    requestAnimationFrame(() => {
+      const treeNode = document.querySelector(`.tree-node[data-id="${id}"]`);
+      if (treeNode) treeNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const tile = document.querySelector(`.matrix-tile[data-id="${id}"]`);
+      if (state.view === 'matrix' && tile) tile.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const mCard = document.querySelector(`.mirror-card[data-id="${id}"]`);
+      if (state.view === 'mirror' && mCard) mCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
 }
 
 /* ==========================================================================
-   9. QUICK BRANCH FLASH-QUIZ MODAL (5 QUESTIONS AUTO-GENERATED)
+   9. 3-MODE EXAM DRILL QUIZ MODAL (STREAK + KEYBOARD 1–4 / ENTER)
    ========================================================================== */
-function launchBranchQuiz() {
+function maskArticleMention(text, art) {
+  const num = art.article.replace(/Art\.\s*/i, '').split(/[–,]/)[0].trim();
+  let masked = text;
+  if (num && num !== 'Preamble') {
+    const re = new RegExp(`\\b(Art\\.?|Article)\\s*${num.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[A-Z]?\\b`, 'gi');
+    masked = masked.replace(re, 'this Article');
+  }
+  return masked;
+}
+
+let activeQuizNextFn = null;
+
+function launchBranchQuiz(scope) {
+  if (scope) state.quizScope = scope;
   const modal = document.getElementById('quiz-modal');
   const titleEl = document.getElementById('quiz-branch-title');
   const contentEl = document.getElementById('quiz-content');
+  const progEl = document.getElementById('quiz-progress-fill');
+  const streakEl = document.getElementById('quiz-streak-pill');
+  activeQuizNextFn = null;
 
-  // Pool: articles from currently expanded groups, or all filtered articles if < 5
+  document.querySelectorAll('.qmode-btn').forEach(b => b.classList.toggle('active', b.dataset.qmode === state.quizMode));
+
   let pool = [];
-  state.currentGroups.forEach(g => {
-    if (state.expandedGroups.has(g.id)) pool.push(...g.items);
-  });
-  if (pool.length < 5) pool = [...ARTICLES];
+  if (state.quizScope === 'mirror') {
+    const ids = new Set();
+    MIRROR_PAIRS.forEach(p => { ids.add(p.union); ids.add(p.state); });
+    pool = Array.from(ids).map(id => ARTICLE_MAP[id]).filter(Boolean);
+    titleEl.textContent = 'Union ↔ State Mirror Drill';
+  } else {
+    state.currentGroups.forEach(g => {
+      if (state.expandedGroups.has(g.id)) pool.push(...g.items);
+    });
+    const dedup = Array.from(new Map(pool.map(x => [x.id, x])).values());
+    pool = dedup.length >= 5 ? dedup : [...ARTICLES];
+    titleEl.textContent = dedup.length >= 5 ? `Active Branch Drill (${pool.length} in pool)` : 'Full Constitution Drill';
+  }
 
-  // Shuffle & pick 5
   const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 5);
-  titleEl.textContent = `Active Recall Drill (${shuffled.length} Questions)`;
-
   let idx = 0;
   let score = 0;
 
   function showQ() {
+    activeQuizNextFn = null;
+    streakEl.textContent = `🔥 ${state.quizStreak}`;
+    progEl.style.width = `${Math.round((idx / shuffled.length) * 100)}%`;
+
     if (idx >= shuffled.length) {
+      progEl.style.width = '100%';
+      const verdict = score === 5 ? 'Flawless Prelims Mastery!' : score >= 4 ? 'Strong Retention!' : score >= 3 ? 'Solid — review the traps below.' : 'Needs another round in Recall mode.';
       contentEl.innerHTML = `
         <div style="text-align:center;padding:18px 0;">
-          <div style="font-size:32px;font-weight:700;color:var(--accent-gold);">${score} / ${shuffled.length}</div>
-          <div style="color:var(--text-secondary);margin:6px 0 14px;">Drill Complete! Weak articles can be marked "Revise" in the Inspector.</div>
-          <button class="ctrl-btn primary" id="quiz-retry-btn">Run Another 5-Q Drill</button>
+          <div style="font-size:36px;font-weight:700;color:var(--accent-gold);">${score} / ${shuffled.length}</div>
+          <div style="color:var(--text-primary);font-weight:600;margin:4px 0;">${verdict}</div>
+          <div style="color:var(--text-secondary);font-size:12px;margin-bottom:14px;">Best streak stays live across rounds. Missed articles were not overwritten automatically.</div>
+          <button class="ctrl-btn primary" id="quiz-retry-btn">Run Another 5-Q Drill (Enter)</button>
         </div>
       `;
-      document.getElementById('quiz-retry-btn').onclick = launchBranchQuiz;
+      const retryBtn = document.getElementById('quiz-retry-btn');
+      retryBtn.onclick = () => launchBranchQuiz(state.quizScope);
+      activeQuizNextFn = () => retryBtn.click();
       return;
     }
 
@@ -664,34 +1090,69 @@ function launchBranchQuiz() {
     const distractors = ARTICLES.filter(x => x.id !== qArt.id).sort(() => Math.random() - 0.5).slice(0, 3);
     const options = [qArt, ...distractors].sort(() => Math.random() - 0.5);
 
+    let promptHtml = '';
+    if (state.quizMode === 'prov-to-art') {
+      promptHtml = `Which Article corresponds to: <span style="color:var(--accent-gold);">${escHtml(qArt.title)}</span>?`;
+    } else if (state.quizMode === 'trap') {
+      promptHtml = `Which Article is tested by this exam clue?<div style="margin-top:6px;padding:8px 10px;border-radius:6px;background:var(--bg-canvas);border:1px solid var(--border-subtle);font-weight:500;font-size:12.4px;color:var(--text-secondary);">“${escHtml(maskArticleMention(qArt.upscTrap, qArt))}”</div>`;
+    } else {
+      promptHtml = `Which provision corresponds to <span style="color:var(--accent-gold);">${escHtml(qArt.article)}</span>?`;
+    }
+
     contentEl.innerHTML = `
-      <div style="font-size:11px;color:var(--text-muted);font-weight:600;">Question ${idx + 1} of ${shuffled.length} · ${qArt.part}</div>
-      <div style="font-size:14px;font-weight:600;margin:6px 0 10px;">Which provision corresponds to <span style="color:var(--accent-gold);">${qArt.article}</span>?</div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);font-weight:600;">
+        <span>Question ${idx + 1} of ${shuffled.length}</span>
+        <span>${state.quizMode === 'trap' ? 'Clue Mode' : escHtml(qArt.part)} · Keys 1–4</span>
+      </div>
+      <div style="font-size:13.8px;font-weight:600;margin:8px 0 11px;">${promptHtml}</div>
       <div style="display:flex;flex-direction:column;gap:7px;" id="quiz-opts"></div>
       <div id="quiz-feedback" style="margin-top:10px;font-size:12px;"></div>
     `;
 
     const optsEl = document.getElementById('quiz-opts');
-    options.forEach(opt => {
+    options.forEach((opt, oi) => {
       const btn = document.createElement('button');
       btn.className = 'quiz-opt';
-      btn.textContent = `${opt.title} (${opt.part})`;
+      btn.dataset.optId = opt.id;
+      const optLabel = state.quizMode === 'art-to-prov'
+        ? `${opt.title} (${opt.part})`
+        : `${opt.article} — ${state.quizMode === 'trap' ? opt.title : opt.part}`;
+      btn.innerHTML = `<span class="quiz-opt-key">${oi + 1}</span><span>${escHtml(optLabel)}</span>`;
       btn.onclick = () => {
-        optsEl.querySelectorAll('button').forEach(b => b.disabled = true);
+        if (btn.disabled) return;
+        optsEl.querySelectorAll('button').forEach(b => { b.disabled = true; });
         if (opt.id === qArt.id) {
           btn.classList.add('correct');
           score++;
+          state.quizStreak++;
         } else {
           btn.classList.add('wrong');
+          state.quizStreak = 0;
           optsEl.querySelectorAll('button').forEach(b => {
-            if (b.textContent.startsWith(qArt.title)) b.classList.add('correct');
+            if (b.dataset.optId === qArt.id) b.classList.add('correct');
           });
         }
+        streakEl.textContent = `🔥 ${state.quizStreak}`;
+        const hookNote = MEMORY_HOOKS[qArt.id] ? `<div class="hook-box" style="margin-bottom:8px;"><strong>🧠 Memory Hook</strong>${escHtml(MEMORY_HOOKS[qArt.id])}</div>` : '';
         document.getElementById('quiz-feedback').innerHTML = `
-          <div class="trap-box" style="margin-bottom:10px;"><strong>Exam Note:</strong> ${qArt.upscTrap}</div>
-          <button class="ctrl-btn primary" id="quiz-next-btn">${idx + 1 < shuffled.length ? 'Next Question →' : 'View Score'}</button>
+          ${hookNote}
+          <div class="trap-box" style="margin-bottom:10px;"><strong>Exam Note (${escHtml(qArt.article)}):</strong> ${escHtml(qArt.upscTrap)}</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button class="ctrl-btn primary" id="quiz-next-btn">${idx + 1 < shuffled.length ? 'Next Question → (Enter)' : 'View Score (Enter)'}</button>
+            <button class="ctrl-btn" id="quiz-mark-revise-btn">${getMastery(qArt.id) === 'revise' ? '↻ Marked Revise' : '↻ Flag to Revise'}</button>
+          </div>
         `;
-        document.getElementById('quiz-next-btn').onclick = () => { idx++; showQ(); };
+        const nextBtn = document.getElementById('quiz-next-btn');
+        nextBtn.onclick = () => { idx++; showQ(); };
+        activeQuizNextFn = () => nextBtn.click();
+        const revBtn = document.getElementById('quiz-mark-revise-btn');
+        revBtn.onclick = () => {
+          state.mastery[qArt.id] = 'revise';
+          saveMastery();
+          revBtn.textContent = '↻ Marked Revise';
+          renderTree();
+          renderInspector();
+        };
       };
       optsEl.appendChild(btn);
     });
@@ -706,6 +1167,7 @@ function launchBranchQuiz() {
    ========================================================================== */
 function renderAll() {
   state.currentGroups = computeGroups();
+  updateRelationCounts();
   renderTree();
   renderInspector();
   if (state.view === 'graph') renderGraph();
@@ -716,19 +1178,24 @@ function renderAll() {
 window.addEventListener('DOMContentLoaded', () => {
   updateMasteryMeter();
   renderAll();
-  setTimeout(fitGraphView, 80);
+  setTimeout(fitGraphView, 90);
+
+  function switchView(v) {
+    state.view = v;
+    document.querySelectorAll('.view-btn').forEach(b => {
+      const act = b.dataset.view === v;
+      b.classList.toggle('active', act);
+      b.setAttribute('aria-selected', act ? 'true' : 'false');
+    });
+    document.querySelectorAll('.stage-view').forEach(el => el.classList.remove('active'));
+    document.getElementById(`${v}-view`).classList.add('active');
+    renderAll();
+    if (v === 'graph') setTimeout(fitGraphView, 50);
+  }
 
   // View Switcher
   document.querySelectorAll('.view-btn').forEach(btn => {
-    btn.onclick = () => {
-      document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.view = btn.dataset.view;
-      document.querySelectorAll('.stage-view').forEach(v => v.classList.remove('active'));
-      document.getElementById(`${state.view}-view`).classList.add('active');
-      renderAll();
-      if (state.view === 'graph') setTimeout(fitGraphView, 50);
-    };
+    btn.onclick = () => switchView(btn.dataset.view);
   });
 
   // Group By Selector
@@ -746,17 +1213,20 @@ window.addEventListener('DOMContentLoaded', () => {
     renderAll();
   };
 
-  // Filters
-  document.getElementById('filter-high-yield').onclick = (e) => {
-    state.highYieldOnly = !state.highYieldOnly;
-    e.target.classList.toggle('active', state.highYieldOnly);
-    renderAll();
-  };
-  document.getElementById('filter-revise').onclick = (e) => {
-    state.reviseOnly = !state.reviseOnly;
-    e.target.classList.toggle('active', state.reviseOnly);
-    renderAll();
-  };
+  // Quick Filter Chips
+  function wireFilter(elId, prop) {
+    const el = document.getElementById(elId);
+    const toggle = () => {
+      state[prop] = !state[prop];
+      el.classList.toggle('active', state[prop]);
+      renderAll();
+    };
+    el.onclick = toggle;
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+  }
+  wireFilter('filter-high-yield', 'highYieldOnly');
+  wireFilter('filter-revise', 'reviseOnly');
+  wireFilter('filter-unseen', 'unseenOnly');
 
   // Relation Overlays
   document.querySelectorAll('.rel-toggle').forEach(el => {
@@ -787,34 +1257,33 @@ window.addEventListener('DOMContentLoaded', () => {
     e.target.textContent = next === 'dark' ? '☀' : '☾';
   };
 
-  // Search
+  // Search (with Hot Exam Articles, Clear Button & Arrow Keys)
   const searchInput = document.getElementById('search-input');
   const searchResults = document.getElementById('search-results');
-  searchInput.oninput = () => {
-    const hits = searchArticles(searchInput.value);
-    if (!hits.length) { searchResults.classList.remove('open'); return; }
-    searchResults.innerHTML = hits.map(h => `
-      <div class="search-item" data-id="${h.article.id}">
-        <div class="search-item-top">
-          <span style="color:var(--accent-gold);font-family:var(--font-mono);">${h.article.article}</span>
-          <span style="font-size:10px;color:var(--text-muted);">${h.article.part}</span>
-        </div>
-        <div class="search-item-sub">${h.article.title}</div>
-      </div>
-    `).join('');
-    searchResults.classList.add('open');
-    searchResults.querySelectorAll('.search-item').forEach(el => {
-      el.onclick = () => {
-        selectArticle(el.dataset.id, true);
-        searchResults.classList.remove('open');
-        searchInput.value = '';
-      };
-    });
+  const searchClear = document.getElementById('search-clear-btn');
+
+  searchInput.onfocus = () => renderSearchDropdown(searchInput.value);
+  searchInput.oninput = () => renderSearchDropdown(searchInput.value);
+  searchClear.onclick = () => {
+    searchInput.value = '';
+    renderSearchDropdown('');
+    searchInput.focus();
   };
   searchInput.onkeydown = (e) => {
-    if (e.key === 'Enter') {
-      const first = searchResults.querySelector('.search-item');
-      if (first) first.click();
+    const items = Array.from(searchResults.querySelectorAll('.search-item'));
+    if (e.key === 'ArrowDown' && items.length) {
+      e.preventDefault();
+      state.searchActiveIdx = (state.searchActiveIdx + 1) % items.length;
+      items.forEach((el, i) => el.classList.toggle('active', i === state.searchActiveIdx));
+      items[state.searchActiveIdx].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'ArrowUp' && items.length) {
+      e.preventDefault();
+      state.searchActiveIdx = (state.searchActiveIdx - 1 + items.length) % items.length;
+      items.forEach((el, i) => el.classList.toggle('active', i === state.searchActiveIdx));
+      items[state.searchActiveIdx].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      const target = items[state.searchActiveIdx >= 0 ? state.searchActiveIdx : 0];
+      if (target) target.click();
     } else if (e.key === 'Escape') {
       searchResults.classList.remove('open');
       searchInput.blur();
@@ -827,7 +1296,7 @@ window.addEventListener('DOMContentLoaded', () => {
   // Graph Pan & Zoom
   const svg = document.getElementById('graph-svg');
   svg.addEventListener('mousedown', (e) => {
-    if (e.target.closest('g[style*="cursor:pointer"]')) return;
+    if (e.target.closest('g.graph-node')) return;
     state.isDragging = true;
     state.dragStart = { x: e.clientX - state.transform.x, y: e.clientY - state.transform.y };
   });
@@ -873,8 +1342,16 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   // Quiz Modal
-  document.getElementById('quiz-branch-btn').onclick = launchBranchQuiz;
-  document.getElementById('close-quiz-btn').onclick = () => document.getElementById('quiz-modal').classList.remove('open');
+  const quizModal = document.getElementById('quiz-modal');
+  document.getElementById('quiz-branch-btn').onclick = () => launchBranchQuiz('branch');
+  document.getElementById('close-quiz-btn').onclick = () => quizModal.classList.remove('open');
+  quizModal.onclick = (e) => { if (e.target === quizModal) quizModal.classList.remove('open'); };
+  document.querySelectorAll('.qmode-btn').forEach(btn => {
+    btn.onclick = () => {
+      state.quizMode = btn.dataset.qmode;
+      launchBranchQuiz(state.quizScope);
+    };
+  });
 
   // Expandable User Guide Modal
   const guideModal = document.getElementById('guide-modal');
@@ -891,9 +1368,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (guidePulse) guidePulse.style.display = 'none';
     try { localStorage.setItem('samvidhan_guide_seen', '1'); } catch (e) {}
   }
-  function closeGuide() {
-    guideModal.classList.remove('open');
-  }
+  function closeGuide() { guideModal.classList.remove('open'); }
 
   document.getElementById('open-guide-btn').onclick = openGuide;
   document.getElementById('close-guide-btn').onclick = closeGuide;
@@ -901,7 +1376,28 @@ window.addEventListener('DOMContentLoaded', () => {
 
   guideExpandBtn.onclick = () => {
     const isExp = guideCard.classList.toggle('expanded');
-    guideExpandBtn.textContent = isExp ? '⤡ Compact View' : '⤢ Expand Fullscreen';
+    guideExpandBtn.textContent = isExp ? '⤡ Compact' : '⤢ Expand';
+  };
+
+  // Safe two-click Reset Mastery Progress button
+  const resetBtn = document.getElementById('reset-mastery-btn');
+  let resetArmed = false;
+  let resetTimer = null;
+  resetBtn.onclick = () => {
+    if (!resetArmed) {
+      resetArmed = true;
+      resetBtn.textContent = 'Confirm Reset?';
+      resetTimer = setTimeout(() => { resetArmed = false; resetBtn.textContent = '↺ Reset Progress'; }, 3200);
+      return;
+    }
+    clearTimeout(resetTimer);
+    resetArmed = false;
+    state.mastery = {};
+    state.quizStreak = 0;
+    saveMastery();
+    renderAll();
+    resetBtn.textContent = '✓ Cleared';
+    setTimeout(() => { resetBtn.textContent = '↺ Reset Progress'; }, 1600);
   };
 
   document.querySelectorAll('.guide-acc-head').forEach(head => {
@@ -923,23 +1419,14 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   // Interactive "Try It" Actions inside Guide
-  function switchView(v) {
-    state.view = v;
-    document.querySelectorAll('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.view === v));
-    document.querySelectorAll('.stage-view').forEach(el => el.classList.remove('active'));
-    document.getElementById(`${v}-view`).classList.add('active');
-    renderAll();
-    if (v === 'graph') setTimeout(fitGraphView, 50);
-  }
-
   document.querySelectorAll('[data-try]').forEach(btn => {
     btn.onclick = () => {
       const act = btn.dataset.try;
       closeGuide();
       if (act === 'focus-32') {
-        selectArticle('a32', true);
-      } else if (act === 'group-majority' || act === 'group-borrowed') {
-        const val = act === 'group-majority' ? 'majority' : 'borrowedFrom';
+        selectArticle('a32', true, true);
+      } else if (act === 'group-pillar' || act === 'group-borrowed') {
+        const val = act === 'group-pillar' ? 'pillar' : 'borrowedFrom';
         state.groupBy = val;
         document.getElementById('group-by-select').value = val;
         const groups = computeGroups();
@@ -955,7 +1442,7 @@ window.addEventListener('DOMContentLoaded', () => {
         document.getElementById('recall-mode-select').value = 'hide-num';
         renderAll();
       } else if (act === 'launch-quiz') {
-        launchBranchQuiz();
+        launchBranchQuiz('branch');
       }
     };
   });
@@ -968,12 +1455,32 @@ window.addEventListener('DOMContentLoaded', () => {
     const closest = ARTICLES.reduce((best, cur) =>
       Math.abs(cur.numStart - targetNum) < Math.abs(best.numStart - targetNum) ? cur : best
     , ARTICLES[0]);
-    selectArticle(closest.id, true);
+    selectArticle(closest.id, true, true);
   };
 
   // Keyboard Shortcuts
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+
+    // Quiz active shortcuts (1-4 pick option, Enter advances)
+    if (quizModal.classList.contains('open')) {
+      if (['1', '2', '3', '4'].includes(e.key)) {
+        const optBtn = document.querySelectorAll('#quiz-opts .quiz-opt')[parseInt(e.key, 10) - 1];
+        if (optBtn && !optBtn.disabled) optBtn.click();
+        return;
+      }
+      if (e.key === 'Enter' && activeQuizNextFn) {
+        e.preventDefault();
+        activeQuizNextFn();
+        return;
+      }
+      if (e.key === 'Escape') {
+        quizModal.classList.remove('open');
+        return;
+      }
+      return;
+    }
+
     if (e.key === '/') { e.preventDefault(); searchInput.focus(); }
     else if (e.key === '?') {
       e.preventDefault();
@@ -983,7 +1490,17 @@ window.addEventListener('DOMContentLoaded', () => {
     else if (e.key === '1') { switchView('graph'); }
     else if (e.key === '2') { switchView('matrix'); }
     else if (e.key === '3') { switchView('mirror'); }
-    else if (e.key === '+' || e.key === '=') { state.transform.k = Math.min(2.2, state.transform.k * 1.18); applyTransform(); }
+    else if (e.key === 'j' || e.key === 'J' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      const idx = ARTICLES.findIndex(a => a.id === state.selectedId);
+      if (idx >= 0 && idx < ARTICLES.length - 1) selectArticle(ARTICLES[idx + 1].id, true, true);
+    } else if (e.key === 'k' || e.key === 'K' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const idx = ARTICLES.findIndex(a => a.id === state.selectedId);
+      if (idx > 0) selectArticle(ARTICLES[idx - 1].id, true, true);
+    } else if (e.key === 'm' || e.key === 'M') {
+      cycleMastery(state.selectedId);
+    } else if (e.key === '+' || e.key === '=') { state.transform.k = Math.min(2.2, state.transform.k * 1.18); applyTransform(); }
     else if (e.key === '-') { state.transform.k = Math.max(0.28, state.transform.k * 0.85); applyTransform(); }
     else if (e.key === '0' || e.key === 'f' || e.key === 'F') { fitGraphView(); }
     else if (e.key === 'r' || e.key === 'R') {
@@ -993,8 +1510,8 @@ window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('recall-mode-select').value = next;
       renderAll();
     } else if (e.key === 'Escape') {
-      document.getElementById('quiz-modal').classList.remove('open');
       closeGuide();
+      searchResults.classList.remove('open');
     }
   });
 
