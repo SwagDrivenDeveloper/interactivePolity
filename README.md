@@ -24,6 +24,9 @@ An interactive, zero-dependency semantic graph and exam-revision atlas of the Co
 
 ```text
 interactivePolity/
+├── .github/
+│   └── workflows/
+│       └── pages.yml         # Official GitHub Actions Pages deployment workflow
 ├── .gitignore
 ├── .nojekyll                 # Bypass Jekyll processing on GitHub Pages
 ├── README.md

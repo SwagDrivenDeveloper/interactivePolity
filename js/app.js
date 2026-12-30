@@ -1419,20 +1419,26 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 
   // Interactive "Try It" Actions inside Guide
+  function applyGroupBy(val, expandIds) {
+    state.groupBy = val;
+    document.getElementById('group-by-select').value = val;
+    const groups = computeGroups();
+    state.expandedGroups = new Set(expandIds && expandIds.length ? expandIds : groups.slice(0, 2).map(g => g.id));
+    renderAll();
+    if (state.view === 'graph') setTimeout(fitGraphView, 50);
+  }
+
   document.querySelectorAll('[data-try]').forEach(btn => {
     btn.onclick = () => {
       const act = btn.dataset.try;
       closeGuide();
       if (act === 'focus-32') {
         selectArticle('a32', true, true);
-      } else if (act === 'group-pillar' || act === 'group-borrowed') {
-        const val = act === 'group-pillar' ? 'pillar' : 'borrowedFrom';
-        state.groupBy = val;
-        document.getElementById('group-by-select').value = val;
-        const groups = computeGroups();
-        state.expandedGroups = new Set(groups.slice(0, 2).map(g => g.id));
-        renderAll();
-        if (state.view === 'graph') setTimeout(fitGraphView, 50);
+      } else if (act === 'focus-123') {
+        selectArticle('a123', true, true);
+      } else if (act === 'group-pillar' || act === 'group-borrowed' || act === 'group-majority') {
+        const val = act === 'group-pillar' ? 'pillar' : act === 'group-borrowed' ? 'borrowedFrom' : 'majority';
+        applyGroupBy(val);
       } else if (act === 'view-matrix') {
         switchView('matrix');
       } else if (act === 'view-mirror') {
@@ -1443,6 +1449,47 @@ window.addEventListener('DOMContentLoaded', () => {
         renderAll();
       } else if (act === 'launch-quiz') {
         launchBranchQuiz('branch');
+      } else if (act === 'phase-1') {
+        applyGroupBy('pillar');
+        switchView('matrix');
+      } else if (act === 'phase-4') {
+        state.highYieldOnly = true;
+        state.reviseOnly = false;
+        state.unseenOnly = false;
+        state.recallMode = 'hide-num';
+        document.getElementById('filter-high-yield').classList.add('active');
+        document.getElementById('filter-revise').classList.remove('active');
+        document.getElementById('filter-unseen').classList.remove('active');
+        document.getElementById('recall-mode-select').value = 'hide-num';
+        renderAll();
+      } else if (act === 'flow-rights') {
+        applyGroupBy('part', ['Part III', 'Part IV', 'Part IV-A']);
+        switchView('graph');
+        selectArticle('a21', true, true);
+      } else if (act === 'flow-mirror') {
+        switchView('mirror');
+        selectArticle('a72', false, true);
+      } else if (act === 'flow-federal') {
+        applyGroupBy('schedule', ['S7']);
+        state.activeRelations.add('schedule');
+        document.querySelector('[data-rel="schedule"]')?.classList.add('active');
+        switchView('graph');
+        selectArticle('a245-246', true, true);
+      } else if (act === 'flow-emergency') {
+        applyGroupBy('part', ['Part XI', 'Part XVIII', 'Part XIX', 'Part XX']);
+        switchView('graph');
+        selectArticle('a352', true, true);
+      } else if (act === 'flow-schedules') {
+        applyGroupBy('schedule', ['S1', 'S7', 'S10', 'S11']);
+        switchView('matrix');
+      } else if (act === 'day-7') {
+        state.reviseOnly = true;
+        state.unseenOnly = false;
+        document.getElementById('filter-revise').classList.add('active');
+        document.getElementById('filter-unseen').classList.remove('active');
+        state.recallMode = 'hide-num';
+        document.getElementById('recall-mode-select').value = 'hide-num';
+        renderAll();
       }
     };
   });
