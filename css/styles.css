@@ -131,7 +131,7 @@ html, body {
   white-space: nowrap;
   display: none;
 }
-@media (min-width: 1100px) { .brand-sub { display: block; } }
+@media (min-width: 1520px) { .brand-sub { display: block; } }
 
 /* View Mode Segmented Control */
 .view-switcher {
