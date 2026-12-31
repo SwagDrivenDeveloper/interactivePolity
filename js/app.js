@@ -205,6 +205,7 @@ function renderTree() {
       const node = document.createElement('div');
       node.className = `tree-node ${state.selectedId === a.id ? 'selected' : ''}`;
       node.dataset.id = a.id;
+      node.title = state.recallMode === 'study' ? `${a.article}: ${a.title}` : '';
       const st = getMastery(a.id);
       const artText = state.recallMode === 'hide-num' ? 'Art. ???' : a.article;
       const lblText = state.recallMode === 'hide-title' ? '••••••••••' : a.title;
@@ -1239,14 +1240,135 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   });
 
+  // Resizable Left & Right Side Panels (Range Sliders + Split Handles + Full-Title Mode)
+  const DEFAULT_LEFT_W = 292;
+  const DEFAULT_RIGHT_W = 356;
+  const WIDE_LEFT_W = 500;
+  const WIDE_RIGHT_W = 540;
+  const LEFT_MIN = 240, LEFT_MAX = 620;
+  const RIGHT_MIN = 280, RIGHT_MAX = 680;
+
+  const leftPanel = document.getElementById('left-panel');
+  const rightPanel = document.getElementById('right-panel');
+  const leftResizer = document.getElementById('left-resizer');
+  const rightResizer = document.getElementById('right-resizer');
+  const leftSlider = document.getElementById('left-width-slider');
+  const rightSlider = document.getElementById('right-width-slider');
+  const leftVal = document.getElementById('left-width-val');
+  const rightVal = document.getElementById('right-width-val');
+  const leftWideBtn = document.getElementById('left-wide-btn');
+  const rightWideBtn = document.getElementById('right-wide-btn');
+
+  let savedWidths = {};
+  try { savedWidths = JSON.parse(localStorage.getItem('samvidhan_panel_widths_v1') || '{}'); } catch (e) {}
+  let leftWidth = Number(savedWidths.left) || DEFAULT_LEFT_W;
+  let rightWidth = Number(savedWidths.right) || DEFAULT_RIGHT_W;
+  let arcRaf = null;
+
+  function scheduleArcRedraw() {
+    if (state.view !== 'matrix') return;
+    if (arcRaf) cancelAnimationFrame(arcRaf);
+    arcRaf = requestAnimationFrame(() => { arcRaf = null; drawMatrixArcs(); });
+  }
+
+  function savePanelWidths() {
+    try { localStorage.setItem('samvidhan_panel_widths_v1', JSON.stringify({ left: leftWidth, right: rightWidth })); } catch (e) {}
+  }
+
+  function getMaxPanelWidth(side) {
+    if (window.innerWidth <= 960) return Math.max(side === 'left' ? LEFT_MIN : RIGHT_MIN, window.innerWidth - 24);
+    const otherW = side === 'left'
+      ? (rightPanel.classList.contains('collapsed') ? 0 : rightWidth)
+      : (leftPanel.classList.contains('collapsed') ? 0 : leftWidth);
+    const hardMax = side === 'left' ? LEFT_MAX : RIGHT_MAX;
+    const hardMin = side === 'left' ? LEFT_MIN : RIGHT_MIN;
+    return Math.max(hardMin, Math.min(hardMax, window.innerWidth - otherW - 260));
+  }
+
+  function applyPanelWidths(persist) {
+    leftWidth = Math.round(Math.max(LEFT_MIN, Math.min(getMaxPanelWidth('left'), leftWidth)));
+    rightWidth = Math.round(Math.max(RIGHT_MIN, Math.min(getMaxPanelWidth('right'), rightWidth)));
+    document.documentElement.style.setProperty('--left-panel-w', `${leftWidth}px`);
+    document.documentElement.style.setProperty('--right-panel-w', `${rightWidth}px`);
+
+    leftSlider.value = leftWidth;
+    leftVal.textContent = `${leftWidth}px`;
+    leftResizer.setAttribute('aria-valuenow', leftWidth);
+    const isLeftWide = leftWidth >= 380;
+    leftPanel.classList.toggle('wide-titles', isLeftWide);
+    leftWideBtn.classList.toggle('active', leftWidth >= 460);
+    leftWideBtn.textContent = leftWidth >= 460 ? '⤡ Default' : '⤢ Full';
+
+    rightSlider.value = rightWidth;
+    rightVal.textContent = `${rightWidth}px`;
+    rightResizer.setAttribute('aria-valuenow', rightWidth);
+    rightWideBtn.classList.toggle('active', rightWidth >= 500);
+    rightWideBtn.textContent = rightWidth >= 500 ? '⤡ Default' : '⤢ Wide';
+
+    rightResizer.classList.toggle('is-hidden', rightPanel.classList.contains('collapsed'));
+    if (persist) savePanelWidths();
+    scheduleArcRedraw();
+  }
+
+  applyPanelWidths(false);
+
+  leftSlider.oninput = (e) => { leftWidth = Number(e.target.value); applyPanelWidths(false); };
+  leftSlider.onchange = () => savePanelWidths();
+  rightSlider.oninput = (e) => { rightWidth = Number(e.target.value); applyPanelWidths(false); };
+  rightSlider.onchange = () => savePanelWidths();
+
+  leftWideBtn.onclick = () => {
+    leftWidth = leftWidth >= 460 ? DEFAULT_LEFT_W : WIDE_LEFT_W;
+    applyPanelWidths(true);
+  };
+  rightWideBtn.onclick = () => {
+    rightWidth = rightWidth >= 500 ? DEFAULT_RIGHT_W : WIDE_RIGHT_W;
+    applyPanelWidths(true);
+  };
+
+  function bindResizer(handle, side, defaultW) {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.preventDefault();
+      document.body.classList.add('resizing');
+      handle.classList.add('dragging');
+      const startX = e.clientX;
+      const startW = side === 'left' ? leftWidth : rightWidth;
+
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        if (side === 'left') leftWidth = startW + dx;
+        else rightWidth = startW - dx;
+        applyPanelWidths(false);
+      };
+      const onUp = () => {
+        document.body.classList.remove('resizing');
+        handle.classList.remove('dragging');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        savePanelWidths();
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+    handle.addEventListener('dblclick', () => {
+      if (side === 'left') leftWidth = defaultW;
+      else rightWidth = defaultW;
+      applyPanelWidths(true);
+    });
+  }
+  bindResizer(leftResizer, 'left', DEFAULT_LEFT_W);
+  bindResizer(rightResizer, 'right', DEFAULT_RIGHT_W);
+
   // Panel Toggles
   document.getElementById('toggle-left-btn').onclick = () => {
-    document.getElementById('left-panel').classList.toggle('collapsed');
-    setTimeout(drawMatrixArcs, 240);
+    leftPanel.classList.toggle('collapsed');
+    setTimeout(() => applyPanelWidths(false), 240);
   };
   document.getElementById('toggle-right-btn').onclick = () => {
-    document.getElementById('right-panel').classList.toggle('collapsed');
-    setTimeout(drawMatrixArcs, 240);
+    rightPanel.classList.toggle('collapsed');
+    rightResizer.classList.toggle('is-hidden', rightPanel.classList.contains('collapsed'));
+    setTimeout(() => applyPanelWidths(false), 240);
   };
 
   // Theme Toggle
@@ -1563,6 +1685,7 @@ window.addEventListener('DOMContentLoaded', () => {
   });
 
   window.addEventListener('resize', () => {
+    applyPanelWidths(false);
     if (state.view === 'matrix') drawMatrixArcs();
   });
 });

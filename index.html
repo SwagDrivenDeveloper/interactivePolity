@@ -54,6 +54,13 @@
   <div class="workspace">
     <!-- LEFT NAVIGATION & MULTI-PARAMETER NESTING PANEL -->
     <aside class="left-panel" id="left-panel">
+      <div class="panel-resize-bar">
+        <span class="panel-resize-label">Width</span>
+        <input type="range" class="panel-width-slider" id="left-width-slider" min="240" max="620" value="292" aria-label="Resize left navigation panel width" />
+        <span class="panel-width-val" id="left-width-val">292px</span>
+        <button type="button" class="panel-wide-btn" id="left-wide-btn" title="Expand to show full article titles / Restore default width">⤢ Full</button>
+      </div>
+
       <div class="panel-section">
         <div class="panel-label">
           <span>Search Bare Act (Art. 1–395)</span>
@@ -104,6 +111,7 @@
 
       <div class="tree-container" id="tree-container"></div>
     </aside>
+    <div class="panel-resizer" id="left-resizer" role="separator" aria-orientation="vertical" aria-label="Drag to resize left panel" aria-valuemin="240" aria-valuemax="620" aria-valuenow="292" title="Drag to resize · Double-click to reset"></div>
 
     <!-- CENTER STAGE -->
     <main class="center-stage">
@@ -185,9 +193,16 @@
         <div class="mirror-container" id="mirror-container"></div>
       </div>
     </main>
+    <div class="panel-resizer" id="right-resizer" role="separator" aria-orientation="vertical" aria-label="Drag to resize inspector panel" aria-valuemin="280" aria-valuemax="680" aria-valuenow="356" title="Drag to resize · Double-click to reset"></div>
 
     <!-- RIGHT INSPECTOR DRAWER -->
     <aside class="right-panel" id="right-panel">
+      <div class="panel-resize-bar">
+        <span class="panel-resize-label">Width</span>
+        <input type="range" class="panel-width-slider" id="right-width-slider" min="280" max="680" value="356" aria-label="Resize right inspector panel width" />
+        <span class="panel-width-val" id="right-width-val">356px</span>
+        <button type="button" class="panel-wide-btn" id="right-wide-btn" title="Expand inspector / Restore default width">⤢ Wide</button>
+      </div>
       <div class="inspector-body" id="inspector-body"></div>
     </aside>
   </div>
