@@ -34,6 +34,7 @@
         <option value="hide-num">Recall: Hide Nos.</option>
       </select>
 
+      <button class="ctrl-btn" id="open-lab-btn" title="Open Confusing Concepts Cheat Lab (Shortcut: C)">🧩 Lab</button>
       <button class="ctrl-btn primary" id="quiz-branch-btn" title="Launch 5-Question Exam Drill">⚡ Quiz</button>
 
       <div class="mastery-pill" title="Constitutional Mastery Progress (Shortcut: M to cycle selected article)">
@@ -381,6 +382,7 @@
               <tr><td><span class="kbd-chip">R</span></td><td>Cycle Active Recall Mode</td></tr>
               <tr><td><span class="kbd-chip">+</span> <span class="kbd-chip">−</span> <span class="kbd-chip">F</span></td><td>Zoom In, Zoom Out, Fit Graph View</td></tr>
               <tr><td><span class="kbd-chip">1</span>–<span class="kbd-chip">4</span> / <span class="kbd-chip">Enter</span></td><td>Answer Quiz option / Next question (when Quiz is open)</td></tr>
+              <tr><td><span class="kbd-chip">C</span></td><td>Open / Close Polity Cheat Lab (Majorities, Amendments, Writs)</td></tr>
               <tr><td><span class="kbd-chip">?</span> / <span class="kbd-chip">Esc</span></td><td>Toggle Guide / Close active modal or search</td></tr>
             </table>
           </div>
@@ -484,11 +486,44 @@
             <div class="try-row">
               <button class="try-btn" data-try="day-7">Start Day 7: Filter Revise List</button>
               <button class="try-btn" data-try="flow-schedules">Explore Schedules 1–12</button>
+              <button class="try-btn" data-try="open-lab-maj">Open Cheat Lab: Majorities</button>
             </div>
           </div>
         </div>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- CONFUSING CONCEPTS CHEAT LAB MODAL -->
+<div class="modal-backdrop" id="lab-modal" role="dialog" aria-modal="true" aria-labelledby="lab-modal-title">
+  <div class="lab-modal-card" id="lab-modal-card">
+    <div class="guide-header">
+      <div>
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--accent-gold);font-weight:700;">High-Yield Quick Reference · Click any Article chip to jump</div>
+        <div id="lab-modal-title" style="font-family:var(--font-serif);font-size:17px;font-weight:700;">Polity Cheat Lab — Frequently Confused Concepts</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button class="ctrl-btn" id="lab-expand-btn" title="Expand to Fullscreen / Compact View">⤢ Expand</button>
+        <button class="ctrl-btn icon-btn" id="close-lab-btn" title="Close Lab (Esc)" aria-label="Close Cheat Lab">✕</button>
+      </div>
+    </div>
+
+    <div class="lab-tabs" role="tablist" aria-label="Cheat Lab sections">
+      <button class="lab-tab active" role="tab" aria-selected="true" data-labtab="majorities">⚖ Majorities &amp; 368</button>
+      <button class="lab-tab" role="tab" aria-selected="false" data-labtab="amendments">📜 Amendments</button>
+      <button class="lab-tab" role="tab" aria-selected="false" data-labtab="writs-emg">🛡 Writs &amp; Emergency</button>
+      <button class="lab-tab" role="tab" aria-selected="false" data-labtab="schedules">📚 Schedules 1–12</button>
+      <button class="lab-tab" role="tab" aria-selected="false" data-labtab="bodies">🏛 Const. vs Statutory</button>
+      <button class="lab-tab" role="tab" aria-selected="false" data-labtab="traps">🎯 Citizens · Bills · 102</button>
+    </div>
+
+    <div class="lab-toolbar">
+      <div class="lab-era-row" id="lab-subfilters"></div>
+      <input type="text" id="lab-filter-input" class="search-input" style="max-width:260px;padding:5px 10px;" placeholder="Filter items (e.g. 368, 42nd, GST, writ)..." />
+    </div>
+
+    <div class="lab-body" id="lab-body"></div>
   </div>
 </div>
 

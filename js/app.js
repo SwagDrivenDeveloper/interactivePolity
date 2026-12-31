@@ -1352,6 +1352,7 @@ window.addEventListener('DOMContentLoaded', () => {
       window.addEventListener('pointerup', onUp);
     });
     handle.addEventListener('dblclick', () => {
+      window.getSelection?.()?.removeAllRanges();
       if (side === 'left') leftWidth = defaultW;
       else rightWidth = defaultW;
       applyPanelWidths(true);
@@ -1604,6 +1605,8 @@ window.addEventListener('DOMContentLoaded', () => {
       } else if (act === 'flow-schedules') {
         applyGroupBy('schedule', ['S1', 'S7', 'S10', 'S11']);
         switchView('matrix');
+      } else if (act === 'open-lab-maj') {
+        openLab('majorities');
       } else if (act === 'day-7') {
         state.reviseOnly = true;
         state.unseenOnly = false;
@@ -1615,6 +1618,385 @@ window.addEventListener('DOMContentLoaded', () => {
       }
     };
   });
+
+  // =========================================================================
+  // CONFUSING CONCEPTS CHEAT LAB MODAL (MAJORITIES, AMENDMENTS, WRITS, ETC.)
+  // =========================================================================
+  const labModal = document.getElementById('lab-modal');
+  const labCard = document.getElementById('lab-modal-card');
+  const labExpandBtn = document.getElementById('lab-expand-btn');
+  const labBody = document.getElementById('lab-body');
+  const labSubfilters = document.getElementById('lab-subfilters');
+  const labFilterInput = document.getElementById('lab-filter-input');
+  let labTab = 'majorities';
+  let labEra = 'all';
+
+  function artChipHtml(id, customText) {
+    const a = ARTICLE_MAP[id];
+    if (!a) return '';
+    return `<button type="button" class="lab-chip" data-lab-jump="${a.id}" title="${escHtml(a.title)}">${escHtml(customText || a.article)}</button>`;
+  }
+
+  function matchesLabQuery(haystack, q) {
+    if (!q) return true;
+    return String(haystack).toLowerCase().includes(q);
+  }
+
+  function renderLab() {
+    const q = labFilterInput.value.trim().toLowerCase();
+    document.querySelectorAll('.lab-tab').forEach(btn => {
+      const act = btn.dataset.labtab === labTab;
+      btn.classList.toggle('active', act);
+      btn.setAttribute('aria-selected', act ? 'true' : 'false');
+    });
+
+    if (labTab === 'majorities') {
+      labSubfilters.innerHTML = `
+        <span>Click any provision chip to inspect it directly</span>
+        <button type="button" class="try-btn" id="lab-group-maj-btn">Group App by Majority →</button>
+      `;
+      const gBtn = document.getElementById('lab-group-maj-btn');
+      if (gBtn) {
+        gBtn.onclick = () => {
+          closeLab();
+          applyGroupBy('majority', ['Simple Majority', 'Special Majority', 'Special + 50% States', 'Basic Structure Shielded']);
+          switchView('matrix');
+        };
+      }
+
+      const cards = MAJORITY_TYPES.filter(m => matchesLabQuery(`${m.title} ${m.tag} ${m.formula} ${m.usedFor.join(' ')} ${m.trap}`, q));
+      const dynamicBuckets = ['Simple Majority', 'Special Majority', 'Special + 50% States', 'Basic Structure Shielded'];
+
+      labBody.innerHTML = `
+        <div class="lab-section-title">
+          <span>All Constitutional &amp; Parliamentary Majorities</span>
+          <span style="font-size:11px;color:var(--text-muted);font-weight:500;">${cards.length} of ${MAJORITY_TYPES.length} shown · LS = 543, RS = 245</span>
+        </div>
+        <div class="lab-grid-2">
+          ${cards.map(m => `
+            <div class="lab-card" style="--lab-color:${m.color};">
+              <div class="lab-card-head">
+                <div class="lab-card-title">${escHtml(m.title)}</div>
+                <span class="lab-tag">${escHtml(m.tag)}</span>
+              </div>
+              <div class="maj-formula">${escHtml(m.formula)}</div>
+              <div class="maj-nums"><span>LS: ${escHtml(m.lsExample)}</span><span>RS: ${escHtml(m.rsExample)}</span></div>
+              <ul class="lab-list">${m.usedFor.map(u => `<li>${escHtml(u)}</li>`).join('')}</ul>
+              <div class="lab-trap"><strong>Trap:</strong> ${escHtml(m.trap)}</div>
+              <div class="lab-chip-row">${m.articleIds.map(id => artChipHtml(id)).join('')}</div>
+            </div>
+          `).join('') || '<div style="color:var(--text-muted);padding:18px;">No majority types match your filter.</div>'}
+        </div>
+
+        <div class="lab-table-wrap">
+          <table class="lab-table">
+            <thead>
+              <tr><th>Majority Type</th><th>Under Art. 368?</th><th>Joint Sitting?</th><th>President Assent</th></tr>
+            </thead>
+            <tbody>
+              ${MAJORITY_TYPES.map(m => `
+                <tr>
+                  <td><strong style="color:${m.color};">${escHtml(m.title)}</strong></td>
+                  <td>${escHtml(m.under368)}</td>
+                  <td>${escHtml(m.jointSitting)}</td>
+                  <td>${escHtml(m.presidentAssent)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="lab-section-title" style="margin-top:16px;">
+          <span>Full Provision Index by Amendment Majority (${ARTICLES.length} Nodes)</span>
+        </div>
+        <div class="lab-grid-2">
+          ${dynamicBuckets.map(key => {
+            const list = ARTICLES.filter(a => a.majority === key && matchesLabQuery(`${a.article} ${a.title} ${a.part} ${key}`, q));
+            const col = key === 'Simple Majority' ? '#34d399' : key === 'Special Majority' ? '#fb923c' : key === 'Special + 50% States' ? '#f472b6' : '#a78bfa';
+            return `
+              <div class="lab-card" style="--lab-color:${col};">
+                <div class="lab-card-head">
+                  <div class="lab-card-title">${escHtml(key)}</div>
+                  <span class="lab-tag">${list.length} nodes</span>
+                </div>
+                <div class="lab-chip-row">${list.map(a => artChipHtml(a.id)).join('') || '<span style="font-size:11px;color:var(--text-muted);">No matching articles</span>'}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else if (labTab === 'amendments') {
+      const eras = [
+        { k: 'all', lbl: `All (${AMENDMENTS_TIMELINE.length})` },
+        { k: 'starred', lbl: '★ Must-Know' },
+        { k: '1950-1975', lbl: '1950–1975' },
+        { k: '1976-1992', lbl: '1976–1992' },
+        { k: '1993-2015', lbl: '1993–2015' },
+        { k: '2016-2026', lbl: '2016–2026' }
+      ];
+      labSubfilters.innerHTML = eras.map(e =>
+        `<span class="chip ${labEra === e.k ? 'active' : ''}" data-era="${e.k}">${escHtml(e.lbl)}</span>`
+      ).join('');
+      labSubfilters.querySelectorAll('[data-era]').forEach(el => {
+        el.onclick = () => { labEra = el.dataset.era; renderLab(); };
+      });
+
+      const items = AMENDMENTS_TIMELINE.filter(am => {
+        if (labEra === 'starred' && !am.highlight) return false;
+        if (labEra !== 'all' && labEra !== 'starred' && am.era !== labEra) return false;
+        return matchesLabQuery(`${am.num} ${am.year} ${am.title} ${am.hook} ${am.changes.join(' ')}`, q);
+      });
+
+      labBody.innerHTML = `
+        <div class="lab-table-wrap" style="margin-top:0;margin-bottom:13px;">
+          <table class="lab-table">
+            <thead>
+              <tr><th>Classic Trap Compare</th><th style="color:var(--accent-rose);">42nd Amendment (1976 · Mini-Const.)</th><th style="color:var(--accent-emerald);">44th Amendment (1978 · Safeguards)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Preamble / Rights</strong></td><td>Added S-S-I; 10 Duties (51A); 4 DPSPs</td><td>Property → Art. 300A; added Art. 38(2)</td></tr>
+              <tr><td><strong>Art. 352 Emergency</strong></td><td>Allowed partial India emergency</td><td>"Armed Rebellion" + Written "Cabinet" + 1-mo approval</td></tr>
+              <tr><td><strong>FR Suspension</strong></td><td>Allowed broad suspension</td><td>Art. 20 &amp; 21 immune (359); Art. 358 external only</td></tr>
+              <tr><td><strong>President (Art. 74)</strong></td><td>Made CoM advice binding</td><td>May return advice ONCE for reconsideration</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="lab-section-title">
+          <span>Constitutional Amendments Timeline (1951 → 2026)</span>
+          <span style="font-size:11px;color:var(--text-muted);font-weight:500;">${items.length} shown · Gold border = Highest-yield</span>
+        </div>
+        <div class="lab-grid-2">
+          ${items.map(am => `
+            <div class="amd-card ${am.highlight ? 'amd-highlight' : ''}">
+              <div class="amd-head">
+                <span class="amd-year">${escHtml(am.num)} · ${am.year}</span>
+                <strong style="font-size:12.6px;color:var(--text-primary);">${escHtml(am.title)}</strong>
+              </div>
+              <div class="lab-hook"><strong>Hook:</strong> ${escHtml(am.hook)}</div>
+              <ul class="lab-list">${am.changes.map(c => `<li>${escHtml(c)}</li>`).join('')}</ul>
+              <div class="lab-chip-row">${am.articles.map(id => artChipHtml(id)).join('')}</div>
+            </div>
+          `).join('') || '<div style="color:var(--text-muted);padding:18px;">No amendments match your filter.</div>'}
+        </div>
+      `;
+    } else if (labTab === 'writs-emg') {
+      labSubfilters.innerHTML = '<span>Writs mnemonic: <strong>H-M-P-C-Q</strong> · HC (226) &gt; SC (32) in scope</span>';
+      const writs = WRITS_DATA.filter(w => matchesLabQuery(`${w.name} ${w.meaning} ${w.purpose} ${w.against} ${w.notAgainst}`, q));
+      const emgRows = EMERGENCY_COMPARE.filter(r => matchesLabQuery(`${r.field} ${r.nat} ${r.state} ${r.fin}`, q));
+
+      labBody.innerHTML = `
+        <div class="lab-section-title">
+          <span>5 Constitutional Writs (${artChipHtml('a32')} &amp; ${artChipHtml('a226')})</span>
+        </div>
+        <div class="lab-grid-3">
+          ${writs.map(w => `
+            <div class="lab-card" style="--lab-color:${w.color};">
+              <div class="lab-card-head">
+                <div class="lab-card-title">${escHtml(w.name)}</div>
+              </div>
+              <div style="font-size:10.8px;color:${w.color};font-weight:600;margin-top:-4px;">${escHtml(w.meaning)}</div>
+              <div style="font-size:11.4px;color:var(--text-primary);line-height:1.4;">${escHtml(w.purpose)}</div>
+              <div style="font-size:11px;color:var(--text-secondary);"><strong>Against:</strong> ${escHtml(w.against)}</div>
+              <div class="lab-trap"><strong>NOT Against:</strong> ${escHtml(w.notAgainst)}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="lab-section-title" style="margin-top:16px;">
+          <span>Emergency Trio Comparison (${artChipHtml('a352')} vs ${artChipHtml('a356')} vs ${artChipHtml('a360')})</span>
+        </div>
+        <div class="lab-table-wrap" style="margin-top:4px;">
+          <table class="lab-table">
+            <thead>
+              <tr><th>Dimension</th><th style="color:var(--accent-rose);">National (352)</th><th style="color:var(--accent-amber);">President’s Rule (356)</th><th style="color:var(--accent-cyan);">Financial (360)</th></tr>
+            </thead>
+            <tbody>
+              ${emgRows.map(r => `
+                <tr><td><strong>${escHtml(r.field)}</strong></td><td>${escHtml(r.nat)}</td><td>${escHtml(r.state)}</td><td>${escHtml(r.fin)}</td></tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } else if (labTab === 'schedules') {
+      labSubfilters.innerHTML = '<span>Classic Mnemonic: <strong>T-E-A-R-S O-F O-L-D P-M</strong> (Territories, Emoluments, Affirmations, RS, Sch. Areas, Other Tribal, Federal, Official Lang, Land, Defection, Panchayats, Municipalities)</span>';
+      const sEntries = Object.entries(SCHEDULES_META).filter(([sid, meta]) => {
+        const extra = SCHEDULES_LAB_EXTRA[sid] || {};
+        return matchesLabQuery(`${meta.name} ${meta.title} ${meta.articles} ${extra.amend || ''} ${extra.maj || ''}`, q);
+      });
+
+      labBody.innerHTML = `
+        <div class="lab-hook" style="margin-bottom:12px;">
+          <strong>8th Schedule Languages Chain (22 total — NO English!):</strong> 14 Original + 1 Sindhi (<strong>21st</strong>, 1967) + 3 K-M-N Konkani, Manipuri, Nepali (<strong>71st</strong>, 1992) + 4 B-D-M-S Bodo, Dogri, Maithili, Santhali (<strong>92nd</strong>, 2003)
+        </div>
+        <div class="lab-grid-3">
+          ${sEntries.map(([sid, meta]) => {
+            const extra = SCHEDULES_LAB_EXTRA[sid] || { amend: 'Original', maj: '—', ids: [] };
+            return `
+              <div class="lab-card" style="--lab-color:#a78bfa;">
+                <div class="lab-card-head">
+                  <div class="lab-card-title">${escHtml(meta.name)}</div>
+                  <span class="lab-tag">${escHtml(extra.amend)}</span>
+                </div>
+                <div style="font-size:11.6px;color:var(--text-primary);font-weight:600;">${escHtml(meta.title)}</div>
+                <div style="font-size:10.6px;color:var(--text-secondary);">Majority: <strong>${escHtml(extra.maj)}</strong></div>
+                <div class="lab-chip-row">${extra.ids.map(id => artChipHtml(id)).join('')}</div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    } else if (labTab === 'bodies') {
+      labSubfilters.innerHTML = '<span>Trap: <strong>NHRC, NCW, NCM &amp; Zonal Councils = Statutory</strong> · <strong>NITI Aayog = Executive</strong></span>';
+      const cBodies = CONSTITUTIONAL_BODIES.filter(b => matchesLabQuery(`${b.name} ${b.ref} ${b.note}`, q));
+      const sBodies = STATUTORY_BODIES.filter(b => matchesLabQuery(`${b.name} ${b.type} ${b.note}`, q));
+      const offRows = OFFICIALS_TENURE.filter(o => matchesLabQuery(`${o.office} ${o.appt} ${o.rem} ${o.age} ${o.reappoint}`, q));
+
+      labBody.innerHTML = `
+        <div class="lab-grid-2">
+          <div class="lab-card" style="--lab-color:#34d399;">
+            <div class="lab-card-head">
+              <div class="lab-card-title">Constitutional Bodies</div>
+              <span class="lab-tag">${cBodies.length}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              ${cBodies.map(b => `
+                <div class="body-row">
+                  <div>
+                    <strong>${escHtml(b.name)}</strong>
+                    <div style="font-size:10.6px;color:var(--text-secondary);">${escHtml(b.note)}</div>
+                  </div>
+                  ${artChipHtml(b.id, b.ref)}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="lab-card" style="--lab-color:#fb7185;">
+            <div class="lab-card-head">
+              <div class="lab-card-title">Statutory &amp; Executive Bodies</div>
+              <span class="lab-tag">${sBodies.length}</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              ${sBodies.map(b => `
+                <div class="body-row">
+                  <div>
+                    <strong>${escHtml(b.name)}</strong>
+                    <div style="font-size:10.6px;color:var(--text-secondary);">${escHtml(b.note)}</div>
+                  </div>
+                  <span class="lab-tag" style="--lab-color:${b.type === 'Executive' ? '#fbbf24' : '#fb7185'};">${escHtml(b.type)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="lab-section-title" style="margin-top:16px;"><span>Appointment · Removal · Retirement Traps</span></div>
+        <div class="lab-table-wrap" style="margin-top:4px;">
+          <table class="lab-table">
+            <thead><tr><th>Office</th><th>Appointed By</th><th>Removed By</th><th>Term / Age</th><th>Post-Retirement</th></tr></thead>
+            <tbody>
+              ${offRows.map(o => `
+                <tr>
+                  <td><strong>${escHtml(o.office)}</strong></td>
+                  <td>${escHtml(o.appt)}</td>
+                  <td>${escHtml(o.rem)}</td>
+                  <td style="font-family:var(--font-mono);font-size:10.8px;">${escHtml(o.age)}</td>
+                  <td>${escHtml(o.reappoint)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    } else if (labTab === 'traps') {
+      labSubfilters.innerHTML = '<span>Citizens ONLY FRs: <strong>15 · 16 · 19 · 29 · 30</strong></span>';
+      labBody.innerHTML = `
+        <div class="lab-grid-2">
+          <div class="lab-card" style="--lab-color:#f59e0b;">
+            <div class="lab-card-head">
+              <div class="lab-card-title">FRs for Citizens ONLY</div>
+              <span class="lab-tag">5 Articles</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              ${CITIZEN_FR_SPLIT.citizensOnly.filter(x => matchesLabQuery(`${x.art} ${x.label}`, q)).map(x => `
+                <div class="fr-pill" data-lab-jump="${x.id}">
+                  <strong style="font-family:var(--font-mono);color:var(--accent-gold);">${escHtml(x.art)}</strong>
+                  <span style="color:var(--text-secondary);">${escHtml(x.label)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="lab-card" style="--lab-color:#22d3ee;">
+            <div class="lab-card-head">
+              <div class="lab-card-title">FRs for ALL Persons (Citizens + Foreigners)</div>
+              <span class="lab-tag">Except Enemy Aliens</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              ${CITIZEN_FR_SPLIT.allPersons.filter(x => matchesLabQuery(`${x.art} ${x.label}`, q)).map(x => `
+                <div class="fr-pill" data-lab-jump="${x.id}">
+                  <strong style="font-family:var(--font-mono);color:var(--accent-cyan);">${escHtml(x.art)}</strong>
+                  <span style="color:var(--text-secondary);">${escHtml(x.label)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="lab-section-title" style="margin-top:16px;"><span>Money Bill vs Financial Bill I vs Financial Bill II</span></div>
+        <div class="lab-table-wrap" style="margin-top:4px;">
+          <table class="lab-table">
+            <thead><tr><th>Feature</th><th style="color:var(--accent-gold);">Money Bill (110)</th><th style="color:var(--accent-cyan);">Financial Bill I (117(1))</th><th style="color:var(--accent-emerald);">Financial Bill II (117(3))</th></tr></thead>
+            <tbody>
+              ${BILL_TYPES_COMPARE.filter(r => matchesLabQuery(`${r.field} ${r.money} ${r.fin1} ${r.fin2}`, q)).map(r => `
+                <tr><td><strong>${escHtml(r.field)}</strong></td><td>${escHtml(r.money)}</td><td>${escHtml(r.fin1)}</td><td>${escHtml(r.fin2)}</td></tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="lab-card" style="--lab-color:#fb7185;margin-top:13px;">
+          <div class="lab-card-head">
+            <div class="lab-card-title">Disqualification Trap: Art. 102(1) vs 102(2) (10th Schedule)</div>
+            ${artChipHtml('a99-106', 'Inspect Art. 102')}
+          </div>
+          <div class="lab-grid-2">
+            <div style="font-size:11.4px;color:var(--text-secondary);"><strong>Art. 102(1) / 191(1)</strong> (Office of profit, unsound mind, insolvency, foreign citizenship):<br/>Decided by <strong>President / Governor</strong> acting on the <strong>binding opinion of ECI</strong> (never SEC!).</div>
+            <div style="font-size:11.4px;color:var(--text-secondary);"><strong>Art. 102(2) / 191(2)</strong> (10th Schedule Anti-Defection):<br/>Decided by <strong>Speaker / Chairman</strong> (NOT President/ECI), subject to judicial review (<em>Kihoto Hollohan, 1992</em>).</div>
+          </div>
+        </div>
+      `;
+    }
+
+    labBody.querySelectorAll('[data-lab-jump]').forEach(el => {
+      el.onclick = () => {
+        const id = el.dataset.labJump;
+        closeLab();
+        selectArticle(id, true, true);
+      };
+    });
+  }
+
+  function openLab(tab) {
+    if (tab) labTab = tab;
+    labModal.classList.add('open');
+    renderLab();
+  }
+  function closeLab() { labModal.classList.remove('open'); }
+
+  document.getElementById('open-lab-btn').onclick = () => openLab(labTab);
+  document.getElementById('close-lab-btn').onclick = closeLab;
+  labModal.onclick = (e) => { if (e.target === labModal) closeLab(); };
+  labExpandBtn.onclick = () => {
+    const isExp = labCard.classList.toggle('expanded');
+    labExpandBtn.textContent = isExp ? '⤡ Compact' : '⤢ Expand';
+  };
+  document.querySelectorAll('.lab-tab').forEach(btn => {
+    btn.onclick = () => { labTab = btn.dataset.labtab; renderLab(); };
+  });
+  labFilterInput.oninput = () => renderLab();
 
   // Linear Track Click to Jump by Article Number
   document.getElementById('linear-track').onclick = (e) => {
@@ -1651,6 +2033,11 @@ window.addEventListener('DOMContentLoaded', () => {
     }
 
     if (e.key === '/') { e.preventDefault(); searchInput.focus(); }
+    else if (e.key === 'c' || e.key === 'C') {
+      e.preventDefault();
+      if (labModal.classList.contains('open')) closeLab();
+      else openLab(labTab);
+    }
     else if (e.key === '?') {
       e.preventDefault();
       if (guideModal.classList.contains('open')) closeGuide();
@@ -1680,6 +2067,7 @@ window.addEventListener('DOMContentLoaded', () => {
       renderAll();
     } else if (e.key === 'Escape') {
       closeGuide();
+      closeLab();
       searchResults.classList.remove('open');
     }
   });
