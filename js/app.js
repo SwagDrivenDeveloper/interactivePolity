@@ -1630,6 +1630,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const labFilterInput = document.getElementById('lab-filter-input');
   let labTab = 'majorities';
   let labEra = 'all';
+  let labMotionCat = 'all';
 
   function artChipHtml(id, customText) {
     const a = ARTICLE_MAP[id];
@@ -1778,6 +1779,99 @@ window.addEventListener('DOMContentLoaded', () => {
               <div class="lab-chip-row">${am.articles.map(id => artChipHtml(id)).join('')}</div>
             </div>
           `).join('') || '<div style="color:var(--text-muted);padding:18px;">No amendments match your filter.</div>'}
+        </div>
+      `;
+    } else if (labTab === 'motions') {
+      const mCats = [
+        { k: 'all', lbl: `All (${PARLIAMENT_MOTIONS.length})` },
+        { k: 'starred', lbl: '★ Must-Know' },
+        { k: 'primary', lbl: 'Substantive / Primary' },
+        { k: 'debate', lbl: 'Debate & Control' },
+        { k: 'subsidiary', lbl: 'Closure / Subsidiary' },
+        { k: 'cut', lbl: 'Cut Motions (LS)' }
+      ];
+      labSubfilters.innerHTML = mCats.map(c =>
+        `<span class="chip ${labMotionCat === c.k ? 'active' : ''}" data-mcat="${c.k}">${escHtml(c.lbl)}</span>`
+      ).join('');
+      labSubfilters.querySelectorAll('[data-mcat]').forEach(el => {
+        el.onclick = () => { labMotionCat = el.dataset.mcat; renderLab(); };
+      });
+
+      const items = PARLIAMENT_MOTIONS.filter(m => {
+        if (labMotionCat === 'starred' && !m.highlight) return false;
+        if (labMotionCat !== 'all' && labMotionCat !== 'starred' && m.cat !== labMotionCat) return false;
+        return matchesLabQuery(`${m.name} ${m.house} ${m.hook} ${m.points.join(' ')} ${m.trap}`, q);
+      });
+
+      const cRows = CENSURE_VS_NOCONF.filter(r => matchesLabQuery(`${r.field} ${r.censure} ${r.noconf}`, q));
+      const clRows = CLOSURE_MOTIONS.filter(c => matchesLabQuery(`${c.name} ${c.rule}`, q));
+      const cutRows = CUT_MOTIONS_DATA.filter(c => matchesLabQuery(`${c.name} ${c.amount} ${c.meaning}`, q));
+      const qRows = QUESTION_HOUR_TYPES.filter(x => matchesLabQuery(`${x.name} ${x.paper} ${x.answer} ${x.notice}`, q));
+
+      labBody.innerHTML = `
+        <div class="lab-table-wrap" style="margin-top:0;margin-bottom:13px;">
+          <table class="lab-table">
+            <thead>
+              <tr><th>Classic Trap Compare</th><th style="color:var(--accent-orange);">Censure Motion</th><th style="color:var(--accent-rose);">No-Confidence Motion (Rule 198)</th></tr>
+            </thead>
+            <tbody>
+              ${cRows.map(r => `<tr><td><strong>${escHtml(r.field)}</strong></td><td>${escHtml(r.censure)}</td><td>${escHtml(r.noconf)}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="lab-grid-3" style="margin-bottom:14px;">
+          ${cutRows.map(c => `
+            <div class="lab-card" style="--lab-color:${c.color};">
+              <div class="lab-card-head">
+                <div class="lab-card-title">${escHtml(c.name)}</div>
+                <span class="lab-tag">${escHtml(c.amount)}</span>
+              </div>
+              <div style="font-size:11.3px;color:var(--text-secondary);line-height:1.42;">${escHtml(c.meaning)}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="lab-section-title">
+          <span>Parliamentary Motions &amp; Devices</span>
+          <span style="font-size:11px;color:var(--text-muted);font-weight:500;">${items.length} shown · Click any Article chip to jump</span>
+        </div>
+        <div class="lab-grid-2">
+          ${items.map(m => `
+            <div class="lab-card" style="--lab-color:${m.color};">
+              <div class="lab-card-head">
+                <div class="lab-card-title">${escHtml(m.name)}</div>
+                <span class="lab-tag">${escHtml(m.house)}</span>
+              </div>
+              <div class="lab-hook"><strong>Hook:</strong> ${escHtml(m.hook)}</div>
+              <ul class="lab-list">${m.points.map(p => `<li>${escHtml(p)}</li>`).join('')}</ul>
+              <div class="lab-trap"><strong>Trap:</strong> ${escHtml(m.trap)}</div>
+              <div class="lab-chip-row">${m.articles.map(id => artChipHtml(id)).join('')}</div>
+            </div>
+          `).join('') || '<div style="color:var(--text-muted);padding:18px;">No motions match your filter.</div>'}
+        </div>
+
+        <div class="lab-section-title" style="margin-top:16px;"><span>4 Types of Closure Motions (Ending Debate)</span></div>
+        <div class="lab-grid-2">
+          ${clRows.map(c => `
+            <div class="lab-card" style="--lab-color:#fbbf24;">
+              <div class="lab-card-title">${escHtml(c.name)}</div>
+              <div style="font-size:11.4px;color:var(--text-secondary);line-height:1.42;">${escHtml(c.rule)}</div>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="lab-section-title" style="margin-top:16px;"><span>Question Hour (11 AM) &amp; Zero Hour (12 PM) · Motion vs Resolution</span></div>
+        <div class="lab-table-wrap" style="margin-top:4px;">
+          <table class="lab-table">
+            <thead><tr><th>Device</th><th>Paper Color</th><th>Rule / Answer Format</th><th>Notice</th></tr></thead>
+            <tbody>
+              ${qRows.map(x => `<tr><td><strong>${escHtml(x.name)}</strong></td><td>${escHtml(x.paper)}</td><td>${escHtml(x.answer)}</td><td style="font-family:var(--font-mono);font-size:10.6px;">${escHtml(x.notice)}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="lab-hook" style="margin-top:10px;">
+          <strong>Motion vs Resolution:</strong> <em>All Resolutions are substantive motions, but NOT all motions are resolutions.</em> Every Resolution must be voted upon, whereas not every motion (e.g., Calling Attention, Short Duration, Half-an-Hour) requires a vote.
         </div>
       `;
     } else if (labTab === 'writs-emg') {

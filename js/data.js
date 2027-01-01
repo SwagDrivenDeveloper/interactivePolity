@@ -1511,3 +1511,204 @@ const BILL_TYPES_COMPARE = [
   { field: 'Joint Sitting (108)', money: 'NO', fin1: 'YES', fin2: 'YES' },
   { field: 'Suspensive Veto', money: 'NO (assent/withhold)', fin1: 'YES', fin2: 'YES' }
 ];
+
+/* ==========================================================================
+   PARLIAMENTARY MOTIONS & DEVICES (CHEAT LAB TAB: MOTIONS)
+   ========================================================================== */
+
+const CENSURE_VS_NOCONF = [
+  { field: 'State reasons for moving?', censure: 'YES — MUST state specific charges', noconf: 'NO — no reason required (Rule 198)' },
+  { field: 'Moved against whom?', censure: 'Individual minister, group, or entire CoM', noconf: 'ENTIRE Council of Ministers only' },
+  { field: 'Effect if passed', censure: 'CoM need NOT resign (moral blow)', noconf: 'CoM MUST resign immediately!' },
+  { field: 'Which House?', censure: 'Lok Sabha ONLY', noconf: 'Lok Sabha ONLY (Art. 75(3))' },
+  { field: 'Notice / Min support', censure: 'Admissibility decided by Speaker', noconf: 'Min 50 LS members must support' }
+];
+
+const CLOSURE_MOTIONS = [
+  { name: 'Simple Closure', rule: 'Matter sufficiently discussed — put straight to vote now.' },
+  { name: 'Closure by Compartments', rule: 'Clauses of a bill/resolution grouped into parts; each part voted as a whole.' },
+  { name: 'Kangaroo Closure', rule: 'ONLY important clauses debated & voted; intervening clauses skipped & taken as passed!' },
+  { name: 'Guillotine Closure', rule: 'Undiscussed clauses put to vote alongside discussed ones when allotted time expires (Budget Day classic!).' }
+];
+
+const CUT_MOTIONS_DATA = [
+  { name: 'Policy Cut Motion', amount: 'Reduce to ₹1', color: '#fb7185',
+    meaning: 'Disapproval of the underlying policy of the demand. Member may advocate an alternative policy.' },
+  { name: 'Economy Cut Motion', amount: 'Reduce by specified sum', color: '#fbbf24',
+    meaning: 'Highlights economy in proposed expenditure (lump sum cut, omission, or reduction of an item).' },
+  { name: 'Token Cut Motion', amount: 'Reduce by ₹100', color: '#22d3ee',
+    meaning: 'Ventilates a specific grievance within the sphere of responsibility of the Government of India.' }
+];
+
+const QUESTION_HOUR_TYPES = [
+  { name: 'Starred Question (*)', paper: 'Green', answer: 'Oral answer + supplementary questions allowed', notice: 'Usually 15 days' },
+  { name: 'Unstarred Question', paper: 'White', answer: 'Written answer laid on table; NO supplementaries', notice: 'Usually 15 days' },
+  { name: 'Short Notice Question', paper: 'Light Pink', answer: 'Oral answer on urgent matter', notice: '< 10 days’ notice' },
+  { name: 'Zero Hour (12 PM)', paper: 'Informal', answer: 'Indian innovation (1962) — raise urgent issue without prior notice', notice: 'NOT in Rules / Const.!' }
+];
+
+const PARLIAMENT_MOTIONS = [
+  {
+    id: 'no-conf', name: 'No-Confidence Motion', cat: 'primary', house: 'LS Only', color: '#fb7185', highlight: true,
+    hook: 'Rule 198 · 50 LS members · No reason needed · Entire CoM MUST resign',
+    points: [
+      'Tests collective responsibility of the Council of Ministers to Lok Sabha (Art. 75(3)).',
+      'Does NOT need to state reasons for adoption; moved against the ENTIRE CoM only.',
+      'Requires support of at least 50 members in Lok Sabha to be admitted.'
+    ],
+    trap: 'The phrase "No-Confidence Motion" is NOT written in the Constitution — it comes from Rule 198 of Lok Sabha Rules.',
+    articles: ['a75', 'a118-122']
+  },
+  {
+    id: 'conf', name: 'Confidence Motion', cat: 'primary', house: 'LS Only', color: '#f59e0b', highlight: true,
+    hook: 'Moved by RULING govt (e.g., hung Parliament / floor test) · Defeat = govt falls',
+    points: [
+      'Procedural device used by a government (often on President’s direction) to prove its majority on the floor.',
+      'If defeated, the entire Council of Ministers must resign immediately.'
+    ],
+    trap: 'Neither the Constitution nor Lok Sabha Rules explicitly mention a "Confidence Motion" — it evolved by convention.',
+    articles: ['a75', 'a86-98']
+  },
+  {
+    id: 'thanks', name: 'Motion of Thanks', cat: 'primary', house: 'Both Houses', color: '#60a5fa', highlight: true,
+    hook: 'Art. 87 President’s Special Address · First session post-election & every year',
+    points: [
+      'Debates government’s policies outlined in President’s Special Address at start of new LS / first session each year.',
+      'Discussed and voted in BOTH Houses; defeat in Lok Sabha amounts to defeat of the government.'
+    ],
+    trap: 'Even though voted in both Houses, defeat in Rajya Sabha does NOT bring down the government.',
+    articles: ['a86-98', 'a83-85']
+  },
+  {
+    id: 'censure', name: 'Censure Motion', cat: 'primary', house: 'LS Only', color: '#fb923c', highlight: true,
+    hook: 'MUST state specific reasons · Individual / group / CoM · No mandatory resignation',
+    points: [
+      'Criticizes specific policies or actions of an individual minister, group of ministers, or the entire CoM.',
+      'If passed in Lok Sabha, the CoM does NOT have to resign (unlike No-Confidence).'
+    ],
+    trap: 'Classic Prelims pair: Censure = reasons mandatory + no resignation; No-Confidence = no reasons + resignation mandatory.',
+    articles: ['a75']
+  },
+  {
+    id: 'adjourn', name: 'Adjournment Motion', cat: 'debate', house: 'LS Only', color: '#f472b6', highlight: true,
+    hook: '50 LS members · Interrupts normal business · ≥ 2h 30m debate · Carries censure!',
+    points: [
+      'Draws House attention to a definite matter of urgent public importance (recent, factual, single issue).',
+      'Extraordinary device — sets aside normal business and involves an element of censure against the govt.',
+      'Cannot raise matters that are sub-judice, privilege questions, or already discussed in the same session.'
+    ],
+    trap: 'Available in LOK SABHA ONLY (Rajya Sabha cannot admit Adjournment Motion — uses Calling Attention / Rule 176 instead).',
+    articles: ['a118-122']
+  },
+  {
+    id: 'calling-attn', name: 'Calling Attention Motion', cat: 'debate', house: 'Both Houses', color: '#22d3ee', highlight: true,
+    hook: 'Indian innovation (1954) · Mentioned in Rules · Seeks minister statement · No censure',
+    points: [
+      'Member calls a minister’s attention to an urgent matter of public importance and seeks an authoritative statement.',
+      'Unlike Zero Hour, it IS formally mentioned in the Rules of Procedure.'
+    ],
+    trap: 'Do NOT confuse start years: Calling Attention = 1954 (in Rules); Zero Hour = 1962 (NOT in Rules).',
+    articles: ['a118-122']
+  },
+  {
+    id: 'privilege', name: 'Privilege Motion', cat: 'primary', house: 'Both Houses', color: '#a78bfa', highlight: false,
+    hook: 'Breach of Parliamentary privilege (Art. 105) — wrong or withheld facts by minister',
+    points: [
+      'Moved by a member when a minister allegedly breaches privilege of the House or members.',
+      'Commonly triggered by withholding facts of a case or presenting distorted/incorrect information.'
+    ],
+    trap: 'Speaker / Chairman decides admissibility and may refer it to the Privileges Committee.',
+    articles: ['a99-106']
+  },
+  {
+    id: 'substantive', name: 'Substantive Motion', cat: 'primary', house: 'Both Houses', color: '#38bdf8', highlight: false,
+    hook: 'Self-contained independent proposal — impeachment, Judge/CEC/Speaker removal',
+    points: [
+      'Independent motion capable of expressing a decision of the House without depending on another motion.',
+      'Used for President’s impeachment (Art. 61), removal of SC/HC Judges, CEC, or Speaker.'
+    ],
+    trap: 'All Resolutions are substantive motions, but NOT all substantive motions are resolutions.',
+    articles: ['a56-61', 'a124', 'a324-329']
+  },
+  {
+    id: 'substitute', name: 'Substitute Motion', cat: 'subsidiary', house: 'Both Houses', color: '#94a3b8', highlight: false,
+    hook: 'Alternative proposal replacing an original motion if adopted',
+    points: [
+      'Moved in substitution of an original motion, offering an alternative text/course of action.',
+      'If adopted by the House, it supersedes the original motion entirely.'
+    ],
+    trap: 'Differs from an Amendment: Substitute replaces the motion; Amendment modifies words inside it.',
+    articles: ['a118-122']
+  },
+  {
+    id: 'ndyn', name: 'No-Day-Yet-Named Motion', cat: 'debate', house: 'Both Houses', color: '#94a3b8', highlight: false,
+    hook: 'Admitted by Speaker, but NO date allotted yet for discussion',
+    points: [
+      'Admitted by the Speaker, yet no fixed date has been allotted for debate.',
+      'Speaker allots a day later in consultation with Leader of the House / Business Advisory Committee.'
+    ],
+    trap: 'Admitted ≠ scheduled — stays pending until time is allotted during the session.',
+    articles: ['a86-98', 'a118-122']
+  },
+  {
+    id: 'dilatory', name: 'Dilatory Motion', cat: 'subsidiary', house: 'Both Houses', color: '#94a3b8', highlight: false,
+    hook: 'Delays/adjourns debate on a bill or motion (e.g., send to Select Committee)',
+    points: [
+      'Moved to adjourn debate on a bill, motion, or resolution — or retard/delay its progress.',
+      'If the Speaker considers it an abuse of rules, it may be disallowed or put straight to vote without debate.'
+    ],
+    trap: 'Targets progress of a specific bill/motion, NOT to be confused with Adjournment Motion (which censures govt).',
+    articles: ['a118-122']
+  },
+  {
+    id: 'closure', name: 'Closure Motions (4 Types)', cat: 'subsidiary', house: 'Both Houses', color: '#fbbf24', highlight: true,
+    hook: 'End debate early: Simple · Compartments · Kangaroo · Guillotine',
+    points: [
+      'Moved by a member to cut short debate and put the matter immediately to vote.',
+      'Guillotine = undiscussed clauses voted along with discussed ones when time expires (common on Budget Demands).',
+      'Kangaroo = only important clauses discussed/voted; intervening ones skipped & assumed passed.'
+    ],
+    trap: 'Guillotine is triggered by TIME expiry; Kangaroo selectively skips intervening clauses!',
+    articles: ['a112-117', 'a118-122']
+  },
+  {
+    id: 'cut', name: 'Cut Motions (3 Types)', cat: 'cut', house: 'LS Only', color: '#34d399', highlight: true,
+    hook: 'Policy (₹1) · Economy (specified sum) · Token (₹100) — Voted Demands only!',
+    points: [
+      'Moved ONLY during voting on Demands for Grants (Art. 113) in Lok Sabha.',
+      'Passing any Cut Motion signifies lack of confidence and threatens the government.'
+    ],
+    trap: 'NEVER admissible on Charged Expenditure (SC judges, CAG, President) — only on Voted Demands!',
+    articles: ['a112-117']
+  },
+  {
+    id: 'short-dur', name: 'Short Duration Discussion (Rule 193)', cat: 'debate', house: 'Both Houses', color: '#38bdf8', highlight: false,
+    hook: 'Max 2 hrs · Urgent public importance · NO formal motion & NO voting',
+    points: [
+      'Also called Two-Hour Discussion; allotted up to 2 days per week by the Speaker.',
+      'Allows quick discussion without risking a formal vote or censure.'
+    ],
+    trap: 'NO formal motion before the House and NO voting at the end (unlike Adjournment Motion).',
+    articles: ['a118-122']
+  },
+  {
+    id: 'half-hr', name: 'Half-an-Hour Discussion', cat: 'debate', house: 'Both Houses', color: '#22d3ee', highlight: false,
+    hook: 'Follow-up on recent Q&A needing factual elucidation · 3 days/wk · No voting',
+    points: [
+      'Meant to clarify factual matters arising out of a recent Starred/Unstarred/Short Notice question.',
+      'No formal motion or voting; typically held 3 days a week (5:00–5:30 PM in Lok Sabha).'
+    ],
+    trap: 'Must arise from a recent question answer needing elucidation of fact — cannot introduce unrelated topics.',
+    articles: ['a118-122']
+  },
+  {
+    id: 'point-order', name: 'Point of Order', cat: 'debate', house: 'Both Houses', color: '#fb923c', highlight: false,
+    hook: 'Rule/Constitution violation check · Suspends proceedings · NO debate',
+    points: [
+      'Raised when House proceedings fail to follow normal Rules of Procedure or Constitutional articles.',
+      'Extraordinary device — suspends proceedings immediately; Speaker’s ruling is final (no debate).'
+    ],
+    trap: 'Usually raised by the opposition to control the govt; cannot ask for an interpretation of general law.',
+    articles: ['a118-122']
+  }
+];
